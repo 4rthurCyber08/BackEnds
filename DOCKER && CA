@@ -1,0 +1,425 @@
+## Docker 
+
+### Step 1 - Docker Network
+
+!@Linux - Create a Docker Network
+sudo docker network create \
+  --driver bridge \
+  --subnet 192.168.100.0/24 \
+  --gateway 192.168.100.1 \
+  rocky-net
+sudo docker network inspect rocky-net
+
+
+
+
+### Step 2 - Create a Rocky Linux image with SSH enabled
+!@Linux
+mkdir -p ~/rocky-docker
+cd ~/rocky-docker
+nano Dockerfile
+
+///
+FROM rockylinux:9
+
+RUN dnf install -y openssh-server iputils iproute procps-ng nano && \
+	useradd -m -s /bin/bash admin && \
+	usermod -aG wheel admin && \
+    sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    dnf clean all
+
+EXPOSE 22
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
+///
+
+Explanation:
+FROM rockylinux:9     - Use rockylinux9 Image as Base
+RUN dnf install       - Install the ff Apps in the built Images
+ssh-keygen -A         - Generate Missing Host Keys
+sed -i 's/^#Permit    - Allow Root Account Login via SSH
+sed -i 's/^#Password  - Allow PSK Authentication via SSH
+dnf clean all         - Removes cached package metadata and downloaded package files.
+
+
+
+!@Linux - Build the Image
+sudo docker build -t rocky-ssh:9 .
+
+
+
+
+### Step 3 - Create 3 Containers with Port Forwarding
+!@Linux - Docker1
+sudo docker run -dit \
+  --name PKI-CA \
+  --hostname PKI-CA \
+  --network rocky-net \
+  --ip 192.168.100.10 \
+  -p 192.168.102.100:6101:22 \
+  rocky-ssh:9
+  
+
+!@Linux - Docker2
+sudo docker run -dit \
+  --name PKI-ICA \
+  --hostname PKI-ICA \
+  --network rocky-net \
+  --ip 192.168.100.20 \
+  -p 192.168.102.100:6102:22 \
+  rocky-ssh:9
+  
+
+!@Linux - Docker3
+sudo docker run -dit \
+  --name WWW \
+  --hostname WWW \
+  --network rocky-net \
+  --ip 192.168.100.30 \
+  -p 192.168.102.100:6103:22 \
+  rocky-ssh:9
+
+
+
+
+### Step 4 - Set Password for the Containers
+!@Linux
+sudo docker exec -it PKI-CA bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it PKI-ICA bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it WWW bash -c "echo 'admin:C1sc0123' | chpasswd"
+
+
+!@Linux - Verify
+docker ps
+docker port PKI-CA
+
+
+
+
+
+
+
+
+
+## CERTIFICATE AUTHORITY
+
+OpenSSL CA
+
+### Step 1: Install OpenSSL
+
+!@Linux
+sudo dnf update -y
+sudo dnf install openssl openssl-devel -y
+
+
+
+
+### Step 2: Set Hostnames
+!@Linux
+sudo hostnamectl set-hostname ROOT-CA
+sudo hostnamectl set-hostname INTERMEDIATE-CA
+sudo -i
+
+
+sudo nano /etc/hosts
+/// hosts ///
+10.10.10.10 ROOT-CA
+10.10.10.20 INTERMEDIATE-CA
+///
+
+
+
+
+
+### Step 3: Create the Root CA
+!@Linux - Setup Directories
+mkdir -p /root/ca/{certs,crl,newcerts,private}
+cd /root/ca
+chmod 700 private
+
+
+!@Linux - Setup CRL
+touch index.txt
+echo 1000 > serial
+echo 1000 > crlnumber
+
+
+Directory/file	Purpose
+---             ---
+certs	        Issued certificates
+crl	            Certificate revocation lists
+newcerts	    Database copies of issued certificates
+private	        CA private key
+index.txt	    Certificate issuance database
+serial	        Next certificate serial number
+crlnumber	    Next CRL number
+
+
+!@Linux - CA Configuration File
+sudo nano /root/ca/openssl.cnf
+///
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+
+dir               = /root/ca
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+
+database          = $dir/index.txt
+serial            = $dir/serial
+
+private_key       = $dir/private/ca.key.pem
+certificate       = $dir/certs/ca.cert.pem
+
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/ca.crl.pem
+default_crl_days  = 30
+
+default_md        = sha256
+default_days      = 3650
+
+name_opt          = ca_default
+cert_opt          = ca_default
+
+policy            = policy_strict
+unique_subject    = yes
+copy_extensions   = none
+
+[ policy_strict ]
+
+countryName             = match
+stateOrProvinceName     = match
+organizationName        = match
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+
+default_bits        = 4096
+default_md          = sha256
+prompt              = no
+distinguished_name  = req_distinguished_name
+x509_extensions     = v3_ca
+string_mask         = utf8only
+
+[ req_distinguished_name ]
+
+C  = PH
+ST = Metro Manila
+L  = Pasay
+O  = LAB-PKI
+OU = ROOT-CA
+CN = LAB-ROOT-CA
+
+[ v3_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:1
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ v3_intermediate_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:0
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ crl_ext ]
+
+authorityKeyIdentifier = keyid:always
+///
+
+
+!@Linux - Root CA Private Key
+cd /root/ca
+
+sudo openssl genpkey \
+-algorithm RSA \
+-aes-256-cbc \
+-pkeyopt rsa_keygen_bits:2048 \
+-out private/ca.key.pem
+chmod 400 private/ca.key.pem
+
+!@Linux - Root CA
+openssl req \
+-config openssl.cnf \
+-key private/ca.key.pem \
+-new -x509 \
+-days 7300 \
+-sha256 \
+-extensions v3_ca \
+-out certs/ca.cert.pem
+
+
+
+
+### Step 4: Create the INTERMEDIATE CA
+!@Linux - Setup Directories
+mkdir -p /root/ica/{certs,crl,csr,newcerts,private}
+cd /root/ica
+chmod 700 private
+
+
+!@Linux - Setup CRL
+touch index.txt
+echo 1000 > serial
+echo 1000 > crlnumber
+
+
+Directory/file	Purpose
+---             ---
+certs	        Issued certificates
+crl	            Certificate revocation lists
+newcerts	    Database copies of issued certificates
+private	        CA private key
+index.txt	    Certificate issuance database
+serial	        Next certificate serial number
+crlnumber	    Next CRL number
+
+
+!@Linux - INTERMEDIATE CA Configuration File
+sudo nano /root/ica/openssl.cnf
+///
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+
+dir               = /root/ica
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+
+database          = $dir/index.txt
+serial            = $dir/serial
+
+private_key       = $dir/private/ica.key.pem
+certificate       = $dir/certs/ica.cert.pem
+
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/ica.crl.pem
+default_crl_days  = 30
+
+default_md        = sha256
+default_days      = 365
+
+name_opt          = ca_default
+cert_opt          = ca_default
+
+policy            = policy_loose
+unique_subject    = no
+copy_extensions   = none
+
+[ policy_loose ]
+
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+
+default_bits        = 4096
+default_md          = sha256
+prompt              = no
+distinguished_name  = req_distinguished_name
+string_mask         = utf8only
+
+[ req_distinguished_name ]
+
+C  = PH
+ST = Metro Manila
+L  = Pasay
+O  = LAB-PKI
+OU = INTERMEDIATE-CA
+CN = LAB-INTERMEDIATE-CA
+
+[ v3_intermediate_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:0
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ server_cert ]
+
+basicConstraints       = critical, CA:false
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage               = critical, digitalSignature, keyEncipherment
+extendedKeyUsage       = serverAuth
+subjectAltName         = @alt_names
+
+[ client_cert ]
+
+basicConstraints       = critical, CA:false
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+
+[ alt_names ]
+
+DNS.1 = web01.lab.example
+IP.1  = 10.10.10.30
+
+[ crl_ext ]
+
+authorityKeyIdentifier = keyid:always
+///
+
+
+!@Linux - INTERMEDIATE CA Private Key
+cd /root/ica
+
+sudo openssl genpkey \
+-algorithm RSA \
+-aes-256-cbc \
+-pkeyopt rsa_keygen_bits:4096 \
+-out private/ica.key.pem
+
+chmod 400 private/ica.key.pem
+
+
+!@Linux - Generate CSR
+openssl req \
+-config openssl.cnf \
+-new -sha256 \
+-key private/ica.key.pem \
+-out csr/ica.csr.pem
+
+
+!@Linux - Sign the CSR
+cd /root/ca
+
+openssl ca \
+-config openssl.cnf \
+-extensions v3_intermediate_ca \
+-days 3650 \
+-notext \
+-md sha256 \
+-in /root/ica/csr/ica.csr.pem \
+-out /root/ica/certs/ica.cert.pem
+
+
+!@Linux - Transfer Signed CSR and Root CA Certificate to INTERMEDIATE CA
+cp /root/ca/certs/ca.cert.pem  /root/ica/certs/
+
+
+
+
+### Step 5 - Verify Certificate Chain on INTERMEDIATE CA
+!@Linux
+cd /root/ica
+
+openssl verify \
+-CAfile certs/ca.cert.pem \
+certs/ica.cert.pem

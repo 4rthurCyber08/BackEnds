@@ -22,7 +22,7 @@ nano Dockerfile
 ///
 FROM rockylinux:9
 
-RUN dnf install -y openssh-server iputils iproute procps-ng nano && \
+RUN dnf install -y systemd openssh-server openssh-clients iputils iproute procps-ng nano sudo openssl openssl-devel tree && \
 	useradd -m -s /bin/bash admin && \
 	usermod -aG wheel admin && \
     sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
@@ -114,7 +114,7 @@ sudo dnf install openssl openssl-devel -y
 
 
 
-### Step 2: Set Hostnames
+### Step 2: Set Hostnames (OPTIONAL - DOCKER)
 !@Linux
 sudo hostnamectl set-hostname ROOT-CA
 sudo hostnamectl set-hostname INTERMEDIATE-CA
@@ -123,8 +123,9 @@ sudo -i
 
 sudo nano /etc/hosts
 /// hosts ///
-10.10.10.10 ROOT-CA
-10.10.10.20 INTERMEDIATE-CA
+192.168.100.10 PKI-CA
+192.168.100.20 PKI-ICA
+192.168.100.30 WWW
 ///
 
 
@@ -133,9 +134,10 @@ sudo nano /etc/hosts
 
 ### Step 3: Create the Root CA
 !@Linux - Setup Directories
-mkdir -p /root/ca/{certs,crl,newcerts,private}
-cd /root/ca
+mkdir -p /home/admin/ca/{certs,crl,newcerts,private}
+cd /home/admin/ca
 chmod 700 private
+chown -R admin /home/admin/ca
 
 
 !@Linux - Setup CRL
@@ -156,14 +158,14 @@ crlnumber	    Next CRL number
 
 
 !@Linux - CA Configuration File
-sudo nano /root/ca/openssl.cnf
+sudo nano /home/admin/ca/openssl.cnf
 ///
 [ ca ]
 default_ca = CA_default
 
 [ CA_default ]
 
-dir               = /root/ca
+dir               = /home/admin/ca
 certs             = $dir/certs
 crl_dir           = $dir/crl
 new_certs_dir     = $dir/newcerts
@@ -209,11 +211,11 @@ string_mask         = utf8only
 [ req_distinguished_name ]
 
 C  = PH
-ST = Metro Manila
-L  = Pasay
-O  = LAB-PKI
-OU = ROOT-CA
-CN = LAB-ROOT-CA
+ST = NCR
+L  = Makati
+O  = RIVANCORP
+OU = NOC
+CN = RIVANCORP-ROOT-CA
 
 [ v3_ca ]
 
@@ -236,7 +238,7 @@ authorityKeyIdentifier = keyid:always
 
 
 !@Linux - Root CA Private Key
-cd /root/ca
+cd /home/admin/ca
 
 sudo openssl genpkey \
 -algorithm RSA \
@@ -260,9 +262,10 @@ openssl req \
 
 ### Step 4: Create the INTERMEDIATE CA
 !@Linux - Setup Directories
-mkdir -p /root/ica/{certs,crl,csr,newcerts,private}
-cd /root/ica
+mkdir -p /home/admin/ica/{certs,crl,csr,newcerts,private}
+cd /home/admin/ica
 chmod 700 private
+chown -R admin /home/admin/ica
 
 
 !@Linux - Setup CRL
@@ -283,14 +286,14 @@ crlnumber	    Next CRL number
 
 
 !@Linux - INTERMEDIATE CA Configuration File
-sudo nano /root/ica/openssl.cnf
+sudo nano /home/admin/ica/openssl.cnf
 ///
 [ ca ]
 default_ca = CA_default
 
 [ CA_default ]
 
-dir               = /root/ica
+dir               = /home/admin/ica
 certs             = $dir/certs
 crl_dir           = $dir/crl
 new_certs_dir     = $dir/newcerts
@@ -336,11 +339,11 @@ string_mask         = utf8only
 [ req_distinguished_name ]
 
 C  = PH
-ST = Metro Manila
-L  = Pasay
-O  = LAB-PKI
-OU = INTERMEDIATE-CA
-CN = LAB-INTERMEDIATE-CA
+ST = NCR
+L  = Manila
+O  = RIVANCORP
+OU = NOC
+CN = RIVANCORP-INTERMEDIATE-CA
 
 [ v3_intermediate_ca ]
 
@@ -368,8 +371,8 @@ extendedKeyUsage       = clientAuth
 
 [ alt_names ]
 
-DNS.1 = web01.lab.example
-IP.1  = 10.10.10.30
+DNS.1 = ica.rivancorp.com
+IP.1  = 192.168.100.20
 
 [ crl_ext ]
 
@@ -378,12 +381,12 @@ authorityKeyIdentifier = keyid:always
 
 
 !@Linux - INTERMEDIATE CA Private Key
-cd /root/ica
+cd /home/admin/ica
 
 sudo openssl genpkey \
 -algorithm RSA \
 -aes-256-cbc \
--pkeyopt rsa_keygen_bits:4096 \
+-pkeyopt rsa_keygen_bits:2048 \
 -out private/ica.key.pem
 
 chmod 400 private/ica.key.pem
@@ -397,8 +400,13 @@ openssl req \
 -out csr/ica.csr.pem
 
 
+!@Linux - Transfer CSR to ROOT CA
+scp /home/admin/ica/csr/ica.csr.pem \
+admin@192.168.100.10:/home/admin/ca/
+
+
 !@Linux - Sign the CSR
-cd /root/ca
+cd /home/admin/ca
 
 openssl ca \
 -config openssl.cnf \
@@ -406,20 +414,49 @@ openssl ca \
 -days 3650 \
 -notext \
 -md sha256 \
--in /root/ica/csr/ica.csr.pem \
--out /root/ica/certs/ica.cert.pem
+-in /home/admin/ca/ica.csr.pem \
+-out /home/admin/ca/newcerts/ica.cert.pem
 
 
 !@Linux - Transfer Signed CSR and Root CA Certificate to INTERMEDIATE CA
-cp /root/ca/certs/ca.cert.pem  /root/ica/certs/
+scp /home/admin/ca/certs/ca.cert.pem \
+admin@192.168.100.20:/home/admin/ica/certs/
+
+scp /home/admin/ca/newcerts/ica.cert.pem \
+admin@192.168.100.20:/home/admin/ica/certs/
 
 
 
 
 ### Step 5 - Verify Certificate Chain on INTERMEDIATE CA
 !@Linux
-cd /root/ica
+cd /home/admin/ica
 
 openssl verify \
 -CAfile certs/ca.cert.pem \
 certs/ica.cert.pem
+
+
+
+
+
+### Step 6 - Setup WWW with NGINX
+!@Linux
+dnf install nginx -y
+
+
+
+
+
+
+### Next
+Generating a web server certificate.
+Issuing a client certificate.
+Creating certificate chains.
+Generating and publishing CRLs.
+Testing certificate-based Cisco IKEv2 authentication.
+
+
+
+docker images -a
+ docker rmi db1901a0a961

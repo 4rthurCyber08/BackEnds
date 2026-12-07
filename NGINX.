@@ -1,0 +1,142 @@
+NGINX
+
+mkdir -p /var/www/bdo.com/html
+nano /var/www/bdo.com/html/index.html
+
+chown -R nginx:nginx /var/www/bdo.com
+chmod -R 755 /var/www/bdo.com
+chmod 644 /var/www/bdo.com/html/index.html
+
+
+### Create index.html
+
+### Create NGINX Server Block
+
+nano /etc/nginx/conf.d/bdo.com.conf
+
+
+~~~
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name bdo.com www.bdo.com;
+
+    root /var/www/bdo.com/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/bdo.com.access.log;
+    error_log /var/log/nginx/bdo.com.error.log;
+}
+~~~
+
+
+### Allow SELINUX
+
+sudo semanage port -a -t http_port_t -p tcp 6767
+systemctl restart nginx
+
+
+sudo semanage fcontext -a -t httpd_sys_content_t "/var/www/bdo.com(/.*)?"
+sudo restorecon -Rv /var/www/bdo.com
+
+
+
+
+
+
+
+
+
+
+
+# Host a Website using NGINX
+
+### Step 1: Install NGINX and start the Service
+!@Linux
+sudo dnf update -y
+dnf install nginx -y
+sudo systemctl start nginx
+
+
+### Step 2: Create Web Directory
+!@Linux
+mkdir -p /var/www/domain.com/html
+
+///Note///
+Within the html directory will be the HTML files such as index.txt
+///
+
+
+### Step 3: Configure file permissions
+- nginx  - Must be the owner of the directories with appropriate file permissions
+
+!@Linux
+sudo chown -R  nginx:nginx /var/www/bpi.com
+sudo chmod 755 /var/www/bpi.com
+sudo chmod 755 /var/www/bpi.com/html
+sudo chmod 644 /var/www/bpi.com/html/index.html
+
+
+### Step 4: Configre NGINX Server Block
+!@Linux
+sudo nano /etc/nginx/conf.d/bpi.com.conf
+
+
+/// PASTE ///
+server {
+    listen 6767;
+    listen [::]:6767;
+
+    server_name bpi.com www.bpi.com;
+
+    root /var/www/bpi.com/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/bpi.com.access.log;
+    error_log /var/log/nginx/bpi.com.error.log;
+}
+///
+
+
+!@Linux - Restart NGINX
+systemctl restart nginx
+
+
+### Step 5: Configure SELinux
+!@Linux - Install semanage commands
+sudo dnf install policycoreutils-python-utils -y
+
+!@Linux
+sudo semanage fcontext -a -t httpd_sys_content_t "/var/www/bpi.com(/.*)?"
+sudo semanage port -a -t http_port_t -p tcp 6767
+
+/// Note ///
+  semanage fcontext      : manages persistent SELinux file-context rules.
+
+  -a                     : adds a new rule.
+
+  -t httpd_sys_content_t : assigns the web server's read-only content type.
+
+  /var/www/bpi.com(/.*)? : matches the website directory and its contents.
+
+This tells SELinux that the directory contains website content that the web server 
+is permitted to read.
+///
+
+
+!@Linux - Apply SELinux Context
+sudo restorecon -Rv /var/www/bpi.com
+
+
+### Step 6: Configure Firewall To Open Port
+sudo firewall-cmd --zone=public --permanent --add-port=6767/tcp
+sudo firewall-cmd --reload

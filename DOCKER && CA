@@ -683,14 +683,19 @@ iptables -L DOCKER-USER -n -v
 ~~~
 
 
+
+
+
+
+
+
+
+
 <br>
 <br>
 
 ---
 &nbsp;
-
-
-
 
 
 
@@ -937,19 +942,205 @@ named-checkconf /etc/bind/named.conf
 nslookup ns1.rivancorp.com 192.168.102.100
 ~~~
 
+
+
+
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+
+## WEB - NGINX
+
+### Step 1 - Create html directories on WEB-A for a specific domain
+~~~
+!@Linux
+mkdir -p /var/www/domain.com/html
+~~~
+
+<br>
+
+__Create HTML Files within the directory__
+~~~
+!@Linux
+nano /var/www/domain.com/html/index.html
+~~~
+
+<br>
+
+__index.html__
+~~~
+PASTE HTML HERE
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2 - Assign proper permissions
+~~~
+!@Linux - rocky:nginx    alma:root
+sudo chown -R root:root /var/www/domain.com
+sudo chmod 755 /var/www/domain.com
+sudo chmod 755 /var/www/domain.com/html
+sudo chmod 644 /var/www/domain.com/html/index.html
+sudo chmod 644 /var/www/domain.com/html/login.html
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3 - Configre NGINX Server Block
+~~~
+!@Linux
+nano /etc/nginx/conf.d/domain.com.conf
+~~~
+
+<br>
+
+__domain.com.conf__
+~~~
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name noc.domain.com;
+
+    root /var/www/domain.com/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/domain.com.access.log;
+    error_log /var/log/nginx/domain.com.error.log;
+}
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4 - Verify and Restart NGINX
+~~~
+!@Linux
+nginx -t
+nginx -s reload
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5 - Deploy WEB-B
+
+
+
+
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step X - Configure NetOps with NGINX as a proxy
+~~~
+!@Linux
+systemctl status nginx
+
+nano /etc/nginx/conf.d/reverse-proxy.conf
+~~~
+
+<br>
+
+__reverse-proxy.conf__
+~~~
+# NOC
+server {
+    listen 80;
+    server_name noc.domain.com;
+
+    location / {
+        proxy_pass http://192.168.200.10:80;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# SOC
+server {
+    listen 80;
+    server_name soc.domain.com;
+
+    location / {
+        proxy_pass http://192.168.200.20:80;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+~~~
+
+
 <br>
 
 
-
-| ssh           | 192.168.102.100   |      |
-
-
-
-
-
+~~~
+!@Linux
+nginx -t
+systemctl restart nginx
+~~~
 
 
-__tek.io__
+
+
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
 
 
 

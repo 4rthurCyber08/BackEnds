@@ -46,10 +46,14 @@ docker load -i rockylinux-9.tar
 ~~~
 
 
+
+
 <br>
 <br>
 ---
 &nbsp;
+
+
 
 
 ## LAB Docker && CA Service
@@ -98,9 +102,9 @@ __Docker Network for DNS-Services__
 ~~~
 !@Linux
 sudo docker network create \
-  --driver bridge \
-  --subnet 192.168.69.0/24 \
-  --gateway 192.168.69.1 \
+  --driver macvlan \
+  --subnet 192.168.102.0/24 \
+  -o parent=ens192 \
   dns-net
 ~~~
 
@@ -117,13 +121,13 @@ sudo docker network inspect dns-net
 <br>
 
 __COMMANDS__
-| Args     | Values  | Desc                               |
-| ---      | ---     | ---                                |
-| --driver | bridge  | Default. Isolated Internal         |
-|          | host    | Shares Host Network                |
-|          | overlay | Multi-Host (For VXLAN)             |  
-|          | macvlan | Assign Unique MAC for L2 Operation |
-|          | ipvlan  | Shared MAC, Different IP           |
+| Args     | Values  | Desc                                      |
+| ---      | ---     | ---                                       |
+| --driver | bridge  | Default. Isolated Internal                |
+|          | host    | Shares Host Network                       |
+|          | overlay | Multi-Host (For VXLAN)                    |  
+|          | macvlan | Assign own IP on the same Network as host |
+|          | ipvlan  | Shared MAC, Different IP                  |
 
 
 &nbsp;
@@ -207,18 +211,6 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemo
 
 <br>
 
-__COMMANDS__
-| Args                 | Desc                                                          |
-| ---                  | ---                                                           |
-| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
-| RUN dnf install      |  Install the ff Apps in the built Images                      |
-| ssh-keygen -A        | Generate Missing Host Keys                                    |
-| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
-| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
-| dnf clean all        | Removes cached package metadata and downloaded package files. |
-
-<br>
-
 ~~~
 !@Linux - Build the Image
 sudo docker build -t rocky-web:9 -f WEBServices .
@@ -256,18 +248,6 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec /usr/sbin/named
 
 <br>
 
-__COMMANDS__
-| Args                 | Desc                                                          |
-| ---                  | ---                                                           |
-| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
-| RUN dnf install      |  Install the ff Apps in the built Images                      |
-| ssh-keygen -A        | Generate Missing Host Keys                                    |
-| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
-| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
-| dnf clean all        | Removes cached package metadata and downloaded package files. |
-
-<br>
-
 ~~~
 !@Linux - Build the Image
 sudo docker build -t rocky-dns:9 -f DNSServices .
@@ -286,51 +266,83 @@ sudo docker build -t rocky-dns:9 -f DNSServices .
 | PKI-ICA   | 22         | 1120        |
 | ---       | ---        | ---         |
 | WEB-A     | 22         | 2210        |
-|           | 80         | 8081        |
-|           | 443        | 8441        |
+|           | 80         | 8010        |
+|           | 443        | 8410        |
 | ---       | ---        | ---         |
-| WEB-B     | 22         | 2210        |
-|           | 80         | 8081        |
-|           | 443        | 8441        |
+| WEB-B     | 22         | 2220        |
+|           | 80         | 8020        |
+|           | 443        | 8420        |
 
+<br>
 
+__PKI-CA__
 ~~~
-!@Linux - Docker1
+!@Linux
 sudo docker run -dit \
   --name PKI-CA \
   --hostname PKI-CA \
   --network pki-net \
   --ip 192.168.100.10 \
-  -p 192.168.102.100:6101:22 \
-  rocky-ssh:9
+  -p 192.168.102.100:1110:22 \
+  rocky-pki:9
 ~~~
 
 <br>
 
+__PKI-ICA__
 ~~~
-!@Linux - Docker2
+!@Linux
 sudo docker run -dit \
   --name PKI-ICA \
   --hostname PKI-ICA \
   --network pki-net \
   --ip 192.168.100.20 \
-  -p 192.168.102.100:6102:22 \
-  rocky-ssh:9
+  -p 192.168.102.100:1120:22 \
+  rocky-pki:9
 ~~~
 
 <br>
 
+__WEB-A__
 ~~~
-!@Linux - Docker3 WEB-A
+!@Linux
 sudo docker run -dit \
-  --name WWW-A \
-  --hostname WWW-A \
+  --name WEB-A \
+  --hostname WEB-A \
   --network web-net \
   --ip 192.168.200.10 \
-  -p 2221:22 \
-  -p 8081:80 \
-  -p 8441:443 \
+  -p 2210:22 \
+  -p 8010:80 \
+  -p 8410:443 \
   rocky-web:9
+~~~
+
+<br>
+
+__WEB-B__
+~~~
+!@Linux
+sudo docker run -dit \
+  --name WEB-B \
+  --hostname WEB-B \
+  --network web-net \
+  --ip 192.168.200.20 \
+  -p 2220:22 \
+  -p 8020:80 \
+  -p 8420:443 \
+  rocky-web:9
+~~~
+
+<br>
+
+__DNS-A__
+~~~
+!@Linux
+sudo docker run -dit \
+  --name DNS-A \
+  --hostname DNS-A \
+  --network host \
+  rocky-dns:9
 ~~~
 
 &nbsp;
@@ -338,12 +350,14 @@ sudo docker run -dit \
 &nbsp;
 
 
-### Step 4 - Set Password for the Containers
+### Step 5 - Set Password for the Containers
 ~~~
 !@Linux
 sudo docker exec -it PKI-CA bash -c "echo 'admin:C1sc0123' | chpasswd"
 sudo docker exec -it PKI-ICA bash -c "echo 'admin:C1sc0123' | chpasswd"
-sudo docker exec -it WWW-A bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it WEB-A bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it WEB-B bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it DNS-A bash -c "echo 'admin:C1sc0123' | chpasswd"
 ~~~
 
 <br>
@@ -357,8 +371,78 @@ docker port PKI-CA
 
 
 
+<br>
+<br>
+
+---
+&nbsp;
 
 
+
+
+## DNS - BIND9
+
+### Step 1 - Access DNS-A via Bash
+__Modify the sshd file of the container__
+~~~
+!@Linux
+docker exec -it DNS-A bash
+
+passwd admin
+nano /etc/ssh/sshd_config
+~~~
+
+<br>
+
+__Modify Port 22 > 2253
+~~~
+Port 2223
+~~~
+
+<br>
+
+__Restart SSHD of DNS-A__
+~~~
+!@Linux
+/usr/sbin/sshd
+~~~
+
+<br>
+
+__Become Sudo__
+~~~
+!@Linux
+sudo su
+> C1sc0123
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2 - Modify Bind9 Configuration File
+~~~
+nano /etc/named.conf
+~~~
+
+<br>
+
+__Modify Listening Ports on named.conf__
+~~~
+options {
+        listen-on port 53 { any; };
+        listen-on-v6 port 53 { any; };
+~~~
+
+<br>
+
+__Restart DNS-A From the Host__
+~~~
+!@Linux
+docker restart DNS-A
+~~~
 
 
 

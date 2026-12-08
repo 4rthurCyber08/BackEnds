@@ -69,6 +69,7 @@ Linux: RockyLinux
 
 <br>
 <br>
+
 ---
 &nbsp;
 
@@ -594,6 +595,7 @@ sudo docker run -dit \
   alpine-dns:v3-iter1
 ~~~
 
+
 &nbsp;
 ---
 &nbsp;
@@ -617,6 +619,68 @@ docker port PKI-CA
 ~~~
 
 
+&nbsp;
+---
+&nbsp;
+
+
+### Step 6 - IP Forwarding Rules (IPTABLES)
+__Verify IPv4 Forwarding__
+~~~
+!@Linux
+sudo sysctl -w net.ipv4.ip_forward=1
+sysctl net.ipv4.ip_forward
+~~~
+
+<br>
+
+__Allow pki-net to web-net__
+~~~
+!@Linux
+iptables -I DOCKER-USER 1 \
+-i br-fd49c5a5b3ec \
+-o br-b4104b773573 \
+-s 192.168.100.0/24 \
+-d 192.168.200.0/24 \
+-j ACCEPT
+~~~
+
+<br>
+
+__Allow web-net to pki-net__
+~~~
+!@Linux
+iptables -I DOCKER-USER 2 \
+-i br-b4104b773573 \
+-o br-fd49c5a5b3ec \
+-s 192.168.200.0/24 \
+-d 192.168.100.0/24 \
+-j ACCEPT
+~~~
+
+<br>
+
+__COMMANDS__
+| Args        | Desc                                                      |
+| ---         | ---                                                       |
+| -I          | Insert a new firewall rule.                               |
+| DOCKER-USER | Docker user-defined chain                                 |
+| 2           | Sequence                                                  |
+| -i          | incoming network interface                                |
+| -o          | outgoing network interface                                |
+| -s          | source ip                                                 |
+| -d          | destination ip                                            |
+| -j ACCEPT   | Jump to specified Action (ACCEPT)                         |
+|             | ACCEPT, DROP, REJECT, RETURN, LOG, MASQUERADE, DNAT, SNAT |
+
+<br>
+
+__Verification__
+~~~
+!@Linux
+iptables -L
+iptables -L DOCKER-USER -n -v
+~~~
 
 
 <br>
@@ -640,6 +704,7 @@ docker port PKI-CA
 ## DNS - BIND9
 
 ### Step 1 - Access DNS-A via Bash
+
 __Modify the sshd file of the container__
 ~~~
 !@Linux
@@ -664,15 +729,6 @@ __Restart SSHD of DNS-A__
 /usr/sbin/sshd
 ~~~
 
-<br>
-
-__Become Sudo__
-~~~
-!@Linux
-sudo su
-> C1sc0123
-~~~
-
 
 &nbsp;
 ---
@@ -680,8 +736,18 @@ sudo su
 
 
 ### Step 2 - Modify Bind9 Configuration File
+__Become Sudo__
 ~~~
-nano /etc/named.conf
+!@Linux
+sudo su
+> C1sc0123
+~~~
+
+<br>
+
+~~~
+!@Linux
+nano /etc/bind/named.conf
 ~~~
 
 <br>
@@ -691,17 +757,191 @@ __Modify Listening Ports on named.conf__
 options {
         listen-on port 53 { any; };
         listen-on-v6 port 53 { any; };
+
+        directory       "/var/bind";
+
+        dump-file       "/var/bind/data/cache_dump.db";
+        statistics-file "/var/bind/data/named_stats.txt";
+        memstatistics-file "/var/bind/data/named_mem_stats.txt";
+
+        forwarders {
+                8.8.8.8;
+                1.1.1.1;
+        };
+
+        forward only;
+
+        allow-query     { any; };
+
+        recursion yes;
+
+        dnssec-validation auto;
+
+        pid-file "/run/named/named.pid";
+        session-keyfile "/run/named/session.key";
+};
+
+logging {
+        channel default_debug {
+                file "/var/bind/data/named.run";
+                severity dynamic;
+        };
+};
+
+// Root DNS hints
+zone "." IN {
+        type hint;
+        file "named.ca";
+};
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3 - Create required directories with Bind9 Service Permissions
+~~~
+!@Linux
+mkdir -p /var/bind/data
+mkdir -p /run/named
+chown -R named:named /var/bind
+chown -R named:named /run/named
 ~~~
 
 <br>
 
-__Restart DNS-A From the Host__
+__Verification__
 ~~~
 !@Linux
-docker restart DNS-A
+named-checkconf /etc/bind/named.conf
 ~~~
 
 
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4 - Start Bind9
+~~~
+!@Linux
+/usr/sbin/named -c /etc/bind/named.conf -g -u named
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5 - Create ForwardLookup Zone for rivancorp.com
+
+| Record        | IP                | Alias         |  
+| ---           | ---               | ---           |
+| apex          | 192.168.102.100   |               |
+| ns1           | 192.168.102.100   | rivancorp.com |
+| www           | 192.168.102.100   | rivancorp.com |
+| noc           | 192.168.102.100   | rivancorp.com |
+| soc           |                   | rivancorp.com |
+| web1          | 192.168.200.10    |               |
+| web2          | 192.168.200.20    |               |
+| ca            | 192.168.100.10    |               |
+| ica           | 192.168.100.20    |               |
+
+
+<br>
+
+~~~
+!@Linux
+nano /etc/bind/named.conf
+~~~
+
+<br>
+
+__named.conf__
+~~~
+zone "rivancorp.com" IN {
+    type master;
+    file "/var/bind/rivancorp.com.zone";
+};
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 6 - Create Zone File for rivancorp.com
+~~~
+!@Linux
+nano /var/bind/rivancorp.com.zone
+~~~
+
+<br>
+
+__rivancorp.com.zone__
+~~~
+$TTL 86400
+
+@   IN  SOA ns1.rivancorp.com. admin.rivancorp.com. (
+        2026120802  ; Serial
+        3600        ; Refresh
+        1800        ; Retry
+        604800      ; Expire
+        86400       ; Negative Cache TTL
+)
+
+; Name Servers
+@       IN  NS      ns1.rivancorp.com.
+
+; A Records
+@       IN  A       192.168.102.100
+ns1     IN  A       192.168.102.100
+web1    IN  A       192.168.200.10
+web2    IN  A       192.168.200.20
+ca      IN  A       192.168.100.10
+ica     IN  A       192.168.100.20
+
+; CNAME Records
+www     IN  CNAME   rivancorp.com.
+noc     IN  CNAME   rivancorp.com.
+soc     IN  CNAME   rivancorp.com.
+~~~
+
+<br>
+
+__Verify Permissions__
+~~~
+!@Linux
+chown named:named /var/bind/rivancorp.com.zone
+chmod 640 /var/bind/rivancorp.com.zone
+~~~
+
+<br>
+
+__Reload Server__
+~~~
+!@Linux
+rndc reload
+~~~
+
+<br>
+
+__Verification__
+~~~
+!@Linux
+named-checkconf /etc/bind/named.conf
+nslookup ns1.rivancorp.com 192.168.102.100
+~~~
+
+<br>
+
+
+
+| ssh           | 192.168.102.100   |      |
 
 
 
@@ -709,8 +949,7 @@ docker restart DNS-A
 
 
 
-
-
+__tek.io__
 
 
 

@@ -1,9 +1,48 @@
 
-### Extra (Turnoff Jumpserver)
+### Extra
+1. Set NameServer
+~~~
+!@Linux
+nano /etc/resolv.conf
+~~~
+
+<br>
+
+__Modify nameserver to 8.8.8.8__
+~~~
+nameserver 8.8.8.8
+~~~
+
+<br>
+
+2. Turnoff Jumpserver
 ~~~
 !@Linux
 cd /opt/jumpserver-installer-v4.10.4
 ./jmsctl stop
+~~~
+
+<br>
+
+3. Localize Docker Images
+~~~
+!@Linux
+mkdir ~/dockerimages ; cd ~/dockerimages
+
+docker pull rockylinux:9
+docker save -o rockylinux-9.tar rockylinux:9
+
+docker pull ubuntu:22.04
+docker save -o ubuntu-22.04.tar ubuntu:22.04
+~~~
+
+<br>
+
+__Make Sure the Images are properly loaded before building__
+~~~
+!@Linux
+docker load -i ubuntu-22.04.tar
+docker load -i rockylinux-9.tar
 ~~~
 
 
@@ -164,9 +203,6 @@ RUN dnf install -y openssh-server openssh-clients iputils iproute procps-ng nano
 EXPOSE 22 80 443
 
 CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemon off;'"]
-
-
-CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
 ~~~
 
 <br>
@@ -194,21 +230,70 @@ sudo docker build -t rocky-web:9 -f WEBServices .
 &nbsp;
 
 
+### Step 4 - Build Images for DNS-Services containers
+~~~
+!@Linux
+cd ~/dockerfiles
+nano DNSServices
+~~~
+
+<br>
+
+__DNSServices Build__
+~~~
+FROM rockylinux:9
+
+RUN dnf install -y openssh-server openssh-clients iputils iproute procps-ng nano sudo openssl openssl-devel tree bind bind-utils && \
+	useradd -m -s /bin/bash admin && \
+	usermod -aG wheel admin && \
+    sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    dnf clean all
+
+EXPOSE 22 53/tcp 53/udp
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec /usr/sbin/named -g -u named"]
+~~~
+
+<br>
+
+__COMMANDS__
+| Args                 | Desc                                                          |
+| ---                  | ---                                                           |
+| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
+| RUN dnf install      |  Install the ff Apps in the built Images                      |
+| ssh-keygen -A        | Generate Missing Host Keys                                    |
+| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
+| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
+| dnf clean all        | Removes cached package metadata and downloaded package files. |
+
+<br>
+
+~~~
+!@Linux - Build the Image
+sudo docker build -t rocky-dns:9 -f DNSServices .
+~~~
 
 
+&nbsp;
+---
+&nbsp;
 
 
+### Step 4 - Deploy Containers with Port Forwarding
+| Container | Local Port | Global Port |
+| ---       | ---        | ---         |
+| PKI-CA    | 22         | 1110        |
+| PKI-ICA   | 22         | 1120        |
+| ---       | ---        | ---         |
+| WEB-A     | 22         | 2210        |
+|           | 80         | 8081        |
+|           | 443        | 8441        |
+| ---       | ---        | ---         |
+| WEB-B     | 22         | 2210        |
+|           | 80         | 8081        |
+|           | 443        | 8441        |
 
 
-
-
-
-
-
-
-
-
-### Step 3 - Create 3 Containers with Port Forwarding
 ~~~
 !@Linux - Docker1
 sudo docker run -dit \

@@ -1,28 +1,112 @@
-## Docker 
 
-### Step 1 - Docker Network
+### Extra (Turnoff Jumpserver)
+~~~
+!@Linux
+cd /opt/jumpserver-installer-v4.10.4
+./jmsctl stop
+~~~
 
-!@Linux - Create a Docker Network
+
+<br>
+<br>
+---
+&nbsp;
+
+
+## LAB Docker && CA Service
+Linux: RockyLinux
+
+1. Deploy Docker Containers for the ff:
+- ROOT-CA
+- INTERMEDIATE-CA
+- WWW-A (NGINX)
+- WWW-B (NGINX)
+- DNS (BIND)
+
+
+<br>
+<br>
+---
+&nbsp;
+
+
+### Step 1 - Establish Docker Network
+__Docker Network for PKI-Services__
+~~~
+!@Linux
 sudo docker network create \
   --driver bridge \
   --subnet 192.168.100.0/24 \
   --gateway 192.168.100.1 \
-  rocky-net
-sudo docker network inspect rocky-net
+  pki-net
+~~~
 
+<br>
 
-
-
-### Step 2 - Create a Rocky Linux image with SSH enabled
+__Docker Network for WEB-Services__
+~~~
 !@Linux
-mkdir -p ~/rocky-docker
-cd ~/rocky-docker
-nano Dockerfile
+sudo docker network create \
+  --driver bridge \
+  --subnet 192.168.200.0/24 \
+  --gateway 192.168.200.1 \
+  web-net
+~~~
 
-///
+<br>
+
+__Docker Network for DNS-Services__
+~~~
+!@Linux
+sudo docker network create \
+  --driver bridge \
+  --subnet 192.168.69.0/24 \
+  --gateway 192.168.69.1 \
+  dns-net
+~~~
+
+<br>
+
+__Verification__
+~~~
+!@Linux
+sudo docker network inspect pki-net
+sudo docker network inspect web-net
+sudo docker network inspect dns-net
+~~~
+
+<br>
+
+__COMMANDS__
+| Args     | Values  | Desc                               |
+| ---      | ---     | ---                                |
+| --driver | bridge  | Default. Isolated Internal         |
+|          | host    | Shares Host Network                |
+|          | overlay | Multi-Host (For VXLAN)             |  
+|          | macvlan | Assign Unique MAC for L2 Operation |
+|          | ipvlan  | Shared MAC, Different IP           |
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2 - Build Images for PKI-Services containers
+~~~
+!@Linux
+mkdir -p ~/dockerfiles
+cd ~/dockerfiles
+nano PKIServices
+~~~
+
+<br>
+
+__PKIServices Build__
+~~~
 FROM rockylinux:9
 
-RUN dnf install -y systemd openssh-server openssh-clients iputils iproute procps-ng nano sudo openssl openssl-devel tree && \
+RUN dnf install -y openssh-server openssh-clients iputils iproute procps-ng nano sudo openssl openssl-devel tree && \
 	useradd -m -s /bin/bash admin && \
 	usermod -aG wheel admin && \
     sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
@@ -31,67 +115,173 @@ RUN dnf install -y systemd openssh-server openssh-clients iputils iproute procps
 EXPOSE 22
 
 CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
-///
+~~~
 
-Explanation:
-FROM rockylinux:9     - Use rockylinux9 Image as Base
-RUN dnf install       - Install the ff Apps in the built Images
-ssh-keygen -A         - Generate Missing Host Keys
-sed -i 's/^#Permit    - Allow Root Account Login via SSH
-sed -i 's/^#Password  - Allow PSK Authentication via SSH
-dnf clean all         - Removes cached package metadata and downloaded package files.
+<br>
 
+__COMMANDS__
+| Args                 | Desc                                                          |
+| ---                  | ---                                                           |
+| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
+| RUN dnf install      |  Install the ff Apps in the built Images                      |
+| ssh-keygen -A        | Generate Missing Host Keys                                    |
+| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
+| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
+| dnf clean all        | Removes cached package metadata and downloaded package files. |
 
+<br>
 
+~~~
 !@Linux - Build the Image
-sudo docker build -t rocky-ssh:9 .
+sudo docker build -t rocky-pki:9 -f PKIServices .
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3 - Build Images for WEB-Services containers
+~~~
+!@Linux
+cd ~/dockerfiles
+nano WEBServices
+~~~
+
+<br>
+
+__WEBServices Build__
+~~~
+FROM rockylinux:9
+
+RUN dnf install -y openssh-server openssh-clients iputils iproute procps-ng nano sudo openssl openssl-devel tree nginx && \
+	useradd -m -s /bin/bash admin && \
+	usermod -aG wheel admin && \
+    sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    dnf clean all
+
+EXPOSE 22 80 443
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemon off;'"]
+
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
+~~~
+
+<br>
+
+__COMMANDS__
+| Args                 | Desc                                                          |
+| ---                  | ---                                                           |
+| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
+| RUN dnf install      |  Install the ff Apps in the built Images                      |
+| ssh-keygen -A        | Generate Missing Host Keys                                    |
+| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
+| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
+| dnf clean all        | Removes cached package metadata and downloaded package files. |
+
+<br>
+
+~~~
+!@Linux - Build the Image
+sudo docker build -t rocky-web:9 -f WEBServices .
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
 
 ### Step 3 - Create 3 Containers with Port Forwarding
+~~~
 !@Linux - Docker1
 sudo docker run -dit \
   --name PKI-CA \
   --hostname PKI-CA \
-  --network rocky-net \
+  --network pki-net \
   --ip 192.168.100.10 \
   -p 192.168.102.100:6101:22 \
   rocky-ssh:9
-  
+~~~
 
+<br>
+
+~~~
 !@Linux - Docker2
 sudo docker run -dit \
   --name PKI-ICA \
   --hostname PKI-ICA \
-  --network rocky-net \
+  --network pki-net \
   --ip 192.168.100.20 \
   -p 192.168.102.100:6102:22 \
   rocky-ssh:9
-  
+~~~
 
-!@Linux - Docker3
+<br>
+
+~~~
+!@Linux - Docker3 WEB-A
 sudo docker run -dit \
-  --name WWW \
-  --hostname WWW \
-  --network rocky-net \
-  --ip 192.168.100.30 \
-  -p 192.168.102.100:6103:22 \
-  rocky-ssh:9
+  --name WWW-A \
+  --hostname WWW-A \
+  --network web-net \
+  --ip 192.168.200.10 \
+  -p 2221:22 \
+  -p 8081:80 \
+  -p 8441:443 \
+  rocky-web:9
+~~~
 
-
+&nbsp;
+---
+&nbsp;
 
 
 ### Step 4 - Set Password for the Containers
+~~~
 !@Linux
 sudo docker exec -it PKI-CA bash -c "echo 'admin:C1sc0123' | chpasswd"
 sudo docker exec -it PKI-ICA bash -c "echo 'admin:C1sc0123' | chpasswd"
-sudo docker exec -it WWW bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it WWW-A bash -c "echo 'admin:C1sc0123' | chpasswd"
+~~~
 
+<br>
 
+~~~
 !@Linux - Verify
 docker ps
 docker port PKI-CA
+~~~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

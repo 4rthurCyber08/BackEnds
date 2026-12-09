@@ -1,8 +1,7 @@
 
-### Extra
-1. Set NameServer
+### Modify NameServer
 ~~~
-!@Linux
+!@NetOps
 nano /etc/resolv.conf
 ~~~
 
@@ -15,34 +14,46 @@ nameserver 8.8.8.8
 
 <br>
 
-2. Turnoff Jumpserver
+### Turnoff Jumpserver
 ~~~
-!@Linux
+!@NetOps
 cd /opt/jumpserver-installer-v4.10.4
 ./jmsctl stop
 ~~~
 
 <br>
 
-3. Localize Docker Images
+### [Optional] How to localize docker images
 ~~~
-!@Linux
+!@NetOps
 mkdir ~/dockerimages ; cd ~/dockerimages
 
 docker pull rockylinux:9
 docker save -o rockylinux-9.tar rockylinux:9
 
-docker pull ubuntu:22.04
-docker save -o ubuntu-22.04.tar ubuntu:22.04
+docker pull ubuntu:24.04
+docker save -o ubuntu-24.04.tar ubuntu:24.04
+
+docker pull debian:13
+docker save -o debian-13.tar debian:13
+
+docker pull alpine:3.22
+docker save -o alpine-3.tar alpine:3.22
+
+docker pull almalinux:9
+docker save -o almalinux-9.tar almalinux:9
 ~~~
 
 <br>
 
 __Make Sure the Images are properly loaded before building__
 ~~~
-!@Linux
-docker load -i ubuntu-22.04.tar
+!@NetOps
+docker load -i ubuntu-24.04.tar
 docker load -i rockylinux-9.tar
+docker load -i debian-13.tar
+docker load -i alpine-3.tar
+docker load -i almalinux-9.tar
 ~~~
 
 
@@ -56,15 +67,15 @@ docker load -i rockylinux-9.tar
 
 
 
-## LAB Docker && CA Service
+## LAB Docker with DNS and Web Servers
 Linux: RockyLinux
 
 1. Deploy Docker Containers for the ff:
-- ROOT-CA
-- INTERMEDIATE-CA
-- WWW-A (NGINX)
-- WWW-B (NGINX)
-- DNS (BIND)
+- ROOT-CA            [RockyLinux]
+- INTERMEDIATE-CA    [Debian]
+- WWW-A (NGINX)      [Ubuntu]
+- WWW-B (NGINX)      [AlmaLinux]
+- DNS (BIND)         [Alpine]
 
 
 <br>
@@ -75,9 +86,9 @@ Linux: RockyLinux
 
 
 ### Step 1 - Establish Docker Network
-__Docker Network for PKI-Services__
+__Docker Network for PKI-Services [192.168.100.0/24]__
 ~~~
-!@Linux
+!@NetOps
 sudo docker network create \
   --driver bridge \
   --subnet 192.168.100.0/24 \
@@ -87,9 +98,9 @@ sudo docker network create \
 
 <br>
 
-__Docker Network for WEB-Services__
+__Docker Network for WEB-Services [192.168.200.0/24]__
 ~~~
-!@Linux
+!@NetOps
 sudo docker network create \
   --driver bridge \
   --subnet 192.168.200.0/24 \
@@ -101,7 +112,7 @@ sudo docker network create \
 
 __Verification__
 ~~~
-!@Linux
+!@NetOps
 sudo docker network inspect pki-net
 sudo docker network inspect web-net
 ~~~
@@ -128,9 +139,8 @@ __COMMANDS__
 <!-- ### ### ###   ROCKY LINUX VERSION   ### ### ### -->
 
 ~~~
-!@Linux
-mkdir -p ~/dockerfiles
-cd ~/dockerfiles
+!@NetOps
+mkdir -p ~/dockerfiles ; cd ~/dockerfiles
 nano PKIServices-Rocky
 ~~~
 
@@ -175,7 +185,7 @@ __COMMANDS__
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t rocky-pki:v9-iter1 -f PKIServices-Rocky .
 ~~~
 
@@ -188,8 +198,7 @@ sudo docker build -t rocky-pki:v9-iter1 -f PKIServices-Rocky .
 <!-- ### ### ###   DEBIAN VERSION   ### ### ### -->
 
 ~~~
-!@Linux
-mkdir -p ~/dockerfiles
+!@NetOps 
 cd ~/dockerfiles
 nano PKIServices-Debian
 ~~~
@@ -229,7 +238,7 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t debian-pki:v13-iter1 -f PKIServices-Debian .
 ~~~
 
@@ -246,7 +255,7 @@ sudo docker build -t debian-pki:v13-iter1 -f PKIServices-Debian .
 <!-- ### ### ###   ROCKY LINUX VERSION   ### ### ### -->
 
 ~~~
-!@Linux
+!@NetOps
 cd ~/dockerfiles
 nano WEBServices-Rocky
 ~~~
@@ -281,7 +290,7 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemo
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t rocky-web:v9-iter1 -f WEBServices-Rocky .
 ~~~
 
@@ -294,7 +303,7 @@ sudo docker build -t rocky-web:v9-iter1 -f WEBServices-Rocky .
 <!-- ### ### ###   UBUNTU VERSION   ### ### ### -->
 
 ~~~
-!@Linux
+!@NetOps
 cd ~/dockerfiles
 nano WEBServices-Ubuntu
 ~~~
@@ -335,7 +344,7 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemo
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t ubuntu-web:v24-iter1 -f WEBServices-Ubuntu .
 ~~~
 
@@ -348,7 +357,7 @@ sudo docker build -t ubuntu-web:v24-iter1 -f WEBServices-Ubuntu .
 <!-- ### ### ###   ALMA LINUX VERSION   ### ### ### -->
 
 ~~~
-!@Linux
+!@NetOps
 cd ~/dockerfiles
 nano WEBServices-Alma
 ~~~
@@ -386,7 +395,7 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec nginx -g 'daemo
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t alma-web:v9-iter1 -f WEBServices-Alma .
 ~~~
 
@@ -403,7 +412,7 @@ sudo docker build -t alma-web:v9-iter1 -f WEBServices-Alma .
 <!-- ### ### ###   ROCKY LINUX VERSION   ### ### ### -->
 
 ~~~
-!@Linux
+!@NetOps
 cd ~/dockerfiles
 nano DNSServices-Rocky
 ~~~
@@ -439,7 +448,7 @@ CMD ["/bin/bash", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec /usr/sbin/named
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t rocky-dns:v9-iter1 -f DNSServices-Rocky .
 ~~~
 
@@ -452,7 +461,7 @@ sudo docker build -t rocky-dns:v9-iter1 -f DNSServices-Rocky .
 <!-- ### ### ###   ALPINE VERSION   ### ### ### -->
 
 ~~~
-!@Linux
+!@NetOps
 cd ~/dockerfiles
 nano DNSServices-Alpine
 ~~~
@@ -497,7 +506,7 @@ CMD ["/bin/sh", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec /usr/sbin/named -
 <br>
 
 ~~~
-!@Linux - Build the Image
+!@NetOps - Build the Image
 sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
 ~~~
 
@@ -527,7 +536,7 @@ sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
 
 __PKI-CA__
 ~~~
-!@Linux
+!@NetOps
 sudo docker run -dit \
   --name PKI-CA \
   --hostname PKI-CA \
@@ -541,7 +550,7 @@ sudo docker run -dit \
 
 __PKI-ICA__
 ~~~
-!@Linux
+!@NetOps
 sudo docker run -dit \
   --name PKI-ICA \
   --hostname PKI-ICA \
@@ -555,7 +564,7 @@ sudo docker run -dit \
 
 __WEB-A__
 ~~~
-!@Linux
+!@NetOps
 sudo docker run -dit \
   --name WEB-A \
   --hostname WEB-A \
@@ -571,7 +580,7 @@ sudo docker run -dit \
 
 __WEB-B__
 ~~~
-!@Linux
+!@NetOps
 sudo docker run -dit \
   --name WEB-B \
   --hostname WEB-B \
@@ -587,7 +596,7 @@ sudo docker run -dit \
 
 __DNS-A__
 ~~~
-!@Linux
+!@NetOps
 sudo docker run -dit \
   --name DNS-A \
   --hostname DNS-A \
@@ -601,9 +610,9 @@ sudo docker run -dit \
 &nbsp;
 
 
-### Step 5 - Set Password for the Containers
+### Step 5 - Set Password for the admin account inside the containers, excluding DNS-A
 ~~~
-!@Linux
+!@NetOps
 sudo docker exec -it PKI-CA bash -c "echo 'admin:C1sc0123' | chpasswd"
 sudo docker exec -it PKI-ICA bash -c "echo 'admin:C1sc0123' | chpasswd"
 sudo docker exec -it WEB-A bash -c "echo 'admin:C1sc0123' | chpasswd"
@@ -613,10 +622,24 @@ sudo docker exec -it WEB-B bash -c "echo 'admin:C1sc0123' | chpasswd"
 <br>
 
 ~~~
-!@Linux - Verify
+!@NetOps - Verify
 docker ps
 docker port PKI-CA
 ~~~
+
+<br>
+
+__SSH the ff containers__
+PKI-CA  : 192.168.102.100:1110
+PKI-ICA : 192.168.102.100:1120
+WEB-A   : 192.168.102.100:2210
+WEB-B   : 192.168.102.100:2220
+
+<br>
+
+At this point, both WEB-A and WEB-B can be accessed via browser
+1. 192.168.102.100:8010
+2. 192.168.102.100:8020
 
 
 &nbsp;
@@ -627,36 +650,54 @@ docker port PKI-CA
 ### Step 6 - IP Forwarding Rules (IPTABLES)
 __Verify IPv4 Forwarding__
 ~~~
-!@Linux
+!@NetOps
 sudo sysctl -w net.ipv4.ip_forward=1
 sysctl net.ipv4.ip_forward
 ~~~
 
 <br>
 
-__Allow pki-net to web-net__
+__Determine the bridge ID of 192.168.100.0/24 and 192.168.200.0/24__
 ~~~
-!@Linux
-iptables -I DOCKER-USER 1 \
--i br-fd49c5a5b3ec \
--o br-b4104b773573 \
--s 192.168.100.0/24 \
--d 192.168.200.0/24 \
--j ACCEPT
+!@NetOps
+ip -4 addr
 ~~~
 
 <br>
 
-__Allow web-net to pki-net__
+__Example Output__
 ~~~
-!@Linux
-iptables -I DOCKER-USER 2 \
--i br-b4104b773573 \
--o br-fd49c5a5b3ec \
--s 192.168.200.0/24 \
--d 192.168.100.0/24 \
--j ACCEPT
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+2: ens160: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    altname enp3s0
+    inet 208.8.8.128/24 brd 208.8.8.255 scope global dynamic noprefixroute ens160
+       valid_lft 1193sec preferred_lft 1193sec
+3: ens192: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    altname enp11s0
+    inet 192.168.102.100/24 brd 192.168.102.255 scope global noprefixroute ens192
+       valid_lft forever preferred_lft forever
+4: ens224: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    altname enp19s0
+    inet 10.11.11.100/27 brd 10.11.11.127 scope global noprefixroute ens224
+       valid_lft forever preferred_lft forever
+6: docker0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN group default 
+    inet 172.17.0.1/16 brd 172.17.255.255 scope global docker0
+       valid_lft forever preferred_lft forever
+41: br-e7e5dbd625ec: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default 
+    inet 192.168.100.1/24 brd 192.168.100.255 scope global br-e7e5dbd625ec
+       valid_lft forever preferred_lft forever
+42: br-5db1c53b58d6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default 
+    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-5db1c53b58d6
+       valid_lft forever preferred_lft forever
 ~~~
+
+<br>
+
+From the output, get the bridge ID of 41: (192.168.100.1/24)  and  42: (192.168.200.1/24)  
+41: = br-e7e5dbd625ec
+42: = br-5db1c53b58d6
 
 <br>
 
@@ -672,6 +713,32 @@ __COMMANDS__
 | -d          | destination ip                                            |
 | -j ACCEPT   | Jump to specified Action (ACCEPT)                         |
 |             | ACCEPT, DROP, REJECT, RETURN, LOG, MASQUERADE, DNAT, SNAT |
+
+<br>
+
+__Allow pki-net to web-net. Assign the appropriate bridge ID__
+~~~
+!@NetOps
+iptables -I DOCKER-USER 1 \
+-i br-e7e5dbd625ec \
+-o br-5db1c53b58d6 \
+-s 192.168.100.0/24 \
+-d 192.168.200.0/24 \
+-j ACCEPT
+~~~
+
+<br>
+
+__Allow web-net to pki-net__
+~~~
+!@NetOps
+iptables -I DOCKER-USER 2 \
+-i br-5db1c53b58d6 \
+-o br-e7e5dbd625ec \
+-s 192.168.200.0/24 \
+-d 192.168.100.0/24 \
+-j ACCEPT
+~~~
 
 <br>
 

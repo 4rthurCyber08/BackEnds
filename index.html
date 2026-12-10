@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071321">
+  <meta name="description" content="RivanCorp delivers cybersecurity, network engineering, and SOC and NOC services to help keep your business secure, connected, and resilient.">
+  <title>RivanCorp | Security. Networks. Resilience.</title>
+  <style>
+    :root {
+      --bg: #071321;
+      --bg2: #0a1b2d;
+      --panel: #10253a;
+      --panel2: #0c2033;
+      --ink: #f3f8fc;
+      --muted: #a8b8c8;
+      --line: rgba(184, 211, 231, .15);
+      --mint: #5de0bd;
+      --cyan: #5bb9ee;
+      --blue: #2d83c8;
+      --radius: 22px;
+      --max: 1180px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--ink); background: var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea { font: inherit; }
+    .container { width: min(var(--max), calc(100% - 48px)); margin: 0 auto; }
+    .announcement { border-bottom: 1px solid var(--line); color: #c6d7e5; font-size: 12px; letter-spacing: .08em; text-align: center; padding: 9px 16px; }
+    .announcement span { color: var(--mint); margin-right: 8px; }
+    header { position: sticky; top: 0; z-index: 20; background: rgba(7,19,33,.88); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+    .nav { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(93,224,189,.65); border-radius: 10px; color: var(--mint); font-size: 18px; background: rgba(93,224,189,.08); }
+    .brand small { display: block; color: #8da4b8; font-size: 8px; letter-spacing: .22em; line-height: 1; margin-top: 2px; font-weight: 600; }
+    .nav-links { display: flex; align-items: center; gap: 30px; color: #c0ceda; font-size: 13px; }
+    .nav-links a:hover { color: var(--mint); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid transparent; border-radius: 999px; padding: 12px 20px; font-size: 13px; font-weight: 700; transition: .2s ease; cursor: pointer; }
+    .btn-primary { color: #062018; background: var(--mint); box-shadow: 0 8px 28px rgba(93,224,189,.12); }
+    .btn-primary:hover { transform: translateY(-2px); background: #7aebcd; }
+    .btn-ghost { border-color: var(--line); color: #e8f1f7; background: rgba(255,255,255,.025); }
+    .btn-ghost:hover { border-color: rgba(93,224,189,.55); color: var(--mint); }
+    .menu-toggle { display: none; background: none; border: 1px solid var(--line); color: white; border-radius: 10px; padding: 8px 11px; }
+    .hero { position: relative; overflow: hidden; padding: 104px 0 90px; background: radial-gradient(ellipse at 77% 40%, rgba(31,115,153,.2), transparent 38%), linear-gradient(180deg,#081727 0%,#071321 100%); }
+    .hero:before { content:""; position:absolute; inset:0; opacity:.18; pointer-events:none; background-image: linear-gradient(rgba(130,180,210,.12) 1px, transparent 1px),linear-gradient(90deg,rgba(130,180,210,.12) 1px,transparent 1px); background-size: 54px 54px; mask-image: linear-gradient(90deg, transparent, black 65%, transparent); }
+    .hero-grid { display: grid; grid-template-columns: 1.03fr .97fr; align-items: center; gap: 62px; position: relative; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 9px; color: var(--mint); text-transform: uppercase; font-size: 10px; letter-spacing: .19em; font-weight: 800; }
+    .eyebrow:before { content:""; width: 22px; height: 1px; background: var(--mint); }
+    h1 { font-size: clamp(42px,5.4vw,68px); letter-spacing: -.055em; line-height: 1.04; margin: 22px 0; max-width: 690px; }
+    h1 em { font-style: normal; color: var(--mint); }
+    .hero-copy { color: #b4c4d2; font-size: 17px; max-width: 560px; line-height: 1.8; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .trust-line { display:flex; gap: 12px; align-items:center; color:#8fa5b8; font-size:11px; margin-top:36px; }
+    .trust-dots { display:flex; }
+    .trust-dots i { width:7px;height:7px;border-radius:50%;background:var(--mint);margin-right:5px;box-shadow:0 0 12px rgba(93,224,189,.6); }
+    .visual { position:relative; min-height: 440px; display:grid; place-items:center; }
+    .orbit { width:min(100%,470px); aspect-ratio:1; border:1px solid rgba(91,185,238,.18); border-radius:50%; position:absolute; }
+    .orbit:before,.orbit:after { content:""; position:absolute; inset:12%; border:1px dashed rgba(93,224,189,.2); border-radius:50%; }
+    .orbit:after { inset:25%; border-style:solid; border-color:rgba(91,185,238,.18); }
+    .core { width:164px;height:164px;border-radius:50%;display:grid;place-items:center;text-align:center;position:relative;z-index:2;background:radial-gradient(circle at 35% 25%,#1d5268,#102b43 65%,#0a1c2d);border:1px solid rgba(93,224,189,.65);box-shadow:0 0 0 15px rgba(93,224,189,.035),0 0 80px rgba(44,154,178,.25); }
+    .core svg { width:48px;height:48px;stroke:var(--mint);fill:none;stroke-width:1.5; }
+    .core strong { display:block;font-size:12px;letter-spacing:.13em;margin-top:5px; }
+    .node { position:absolute; z-index:3; display:flex; align-items:center; gap:10px; padding:12px 15px; border:1px solid rgba(155,195,220,.2); border-radius:13px; background:rgba(11,32,51,.94); box-shadow:0 16px 38px rgba(0,0,0,.22); min-width:145px; }
+    .node b { display:block;font-size:11px; }
+    .node small { display:block;color:#8fa7ba;font-size:9px;margin-top:2px; }
+    .node-icon { width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(93,224,189,.1);color:var(--mint);font-size:15px; }
+    .node.one { top:12%;left:0; }.node.two { top:14%;right:-2%; }.node.three { bottom:12%;left:0; }.node.four { bottom:11%;right:-2%; }
+    .status { width:7px;height:7px;background:var(--mint);border-radius:50%;display:inline-block;margin-right:5px; }
+    .section { padding: 92px 0; }
+    .section.alt { background: #091a2a; border-top:1px solid rgba(184,211,231,.06); border-bottom:1px solid rgba(184,211,231,.06); }
+    .section-head { max-width: 700px; margin-bottom: 42px; }
+    h2 { font-size: clamp(30px,4vw,46px); line-height:1.12; letter-spacing:-.045em; margin:15px 0; }
+    .section-head p,.muted { color:var(--muted); }
+    .services { display:grid;grid-template-columns:repeat(4,1fr);gap:14px; }
+    .service-card { padding:26px 23px 25px; border:1px solid var(--line); background:linear-gradient(145deg,rgba(17,43,65,.9),rgba(10,28,45,.92)); border-radius:var(--radius); min-height:260px; transition:.25s ease; }
+    .service-card:hover { transform:translateY(-5px); border-color:rgba(93,224,189,.45); }
+    .service-icon { width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--mint);background:rgba(93,224,189,.09);border:1px solid rgba(93,224,189,.17);font-size:20px; }
+    .service-card h3 { font-size:17px;margin:22px 0 9px;letter-spacing:-.02em; }
+    .service-card p { color:#9fb1c1;font-size:13px;line-height:1.75;margin:0 0 18px; }
+    .arrow-link { color:var(--mint);font-size:12px;font-weight:700; }
+    .split { display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center; }
+    .feature-panel { padding:30px;border-radius:24px;border:1px solid var(--line);background:linear-gradient(150deg,#102a41,#0b1d2e);position:relative;overflow:hidden; }
+    .feature-panel:after { content:"";position:absolute;width:230px;height:230px;border-radius:50%;background:rgba(45,131,200,.12);filter:blur(35px);right:-80px;top:-80px; }
+    .panel-top { display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:17px;color:#c4d3df;font-size:11px;position:relative;z-index:1; }
+    .live { color:var(--mint);font-size:10px;letter-spacing:.1em; }
+    .metric-grid { display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0;position:relative;z-index:1; }
+    .metric { padding:18px;border:1px solid var(--line);border-radius:14px;background:rgba(5,18,30,.38); }
+    .metric small { color:#90a6b9;font-size:10px;display:block; }
+    .metric strong { font-size:27px;letter-spacing:-.04em;display:block;margin:5px 0; }
+    .metric span { color:var(--mint);font-size:10px; }
+    .activity { position:relative;z-index:1;display:grid;gap:10px; }
+    .activity-row { display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border-radius:10px;background:rgba(5,18,30,.38);font-size:10px;color:#b7c6d2; }
+    .activity-row span:last-child { color:var(--mint); }
+    .check-list { display:grid;gap:15px;margin:28px 0 0;padding:0;list-style:none; }
+    .check-list li { display:flex;gap:12px;color:#c3d0db;font-size:14px; }
+    .check { flex:0 0 21px;height:21px;border-radius:50%;display:grid;place-items:center;color:#052019;background:var(--mint);font-size:12px;font-weight:900;margin-top:1px; }
+    .pillars { display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:38px; }
+    .pillar { border-left:2px solid var(--mint);padding:4px 20px 8px; }
+    .pillar strong { font-size:14px;display:block;margin-bottom:6px; }
+    .pillar p { margin:0;color:#9fb1c1;font-size:12px;line-height:1.7; }
+    .cta { padding:65px 60px;border-radius:28px;background:radial-gradient(ellipse at 85% 10%,rgba(93,224,189,.17),transparent 38%),linear-gradient(115deg,#12334b,#0c2237);border:1px solid rgba(93,224,189,.22);display:flex;justify-content:space-between;align-items:center;gap:30px; }
+    .cta h2 { max-width:650px;margin:0 0 12px; }
+    .cta p { color:#a9bdcc;margin:0; }
+    .contact-grid { display:grid;grid-template-columns:.85fr 1.15fr;gap:60px; }
+    .contact-form { display:grid;gap:13px; }
+    .field-row { display:grid;grid-template-columns:1fr 1fr;gap:13px; }
+    input,textarea { width:100%;background:#0b2033;border:1px solid var(--line);border-radius:11px;padding:14px 15px;color:var(--ink);outline:none;font-size:13px; }
+    input:focus,textarea:focus { border-color:rgba(93,224,189,.65); }
+    textarea { min-height:125px;resize:vertical; }
+    .form-note { color:#7f96a9;font-size:10px; }
+    footer { border-top:1px solid var(--line);padding:35px 0 28px;color:#8ea3b5;font-size:11px; }
+    .footer-row { display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap; }
+    .footer-links { display:flex;gap:22px; }
+    .footer-links a:hover { color:var(--mint); }
+    @media (max-width: 950px) {
+      .hero-grid { grid-template-columns:1fr;gap:35px; }.hero { padding-top:75px; }.visual { min-height:400px;max-width:550px;width:100%;margin:auto; }
+      .services { grid-template-columns:repeat(2,1fr); }.split { gap:35px; }.nav-links { gap:17px; }
+    }
+    @media (max-width: 700px) {
+      .container { width:min(100% - 34px,var(--max)); }.nav { min-height:68px; }.menu-toggle { display:block; }
+      .nav-links { display:none;position:absolute;top:68px;left:0;right:0;padding:22px 24px 26px;background:#081827;border-bottom:1px solid var(--line);flex-direction:column;align-items:stretch;gap:18px; }
+      .nav-links.open { display:flex; }.nav-links .btn { width:100%; }
+      .hero { padding:65px 0 55px; }.hero-copy { font-size:15px; }.visual { min-height:340px; }.orbit { width:310px; }.core { width:125px;height:125px; }.core svg { width:37px;height:37px; }.node { min-width:122px;padding:9px 10px;gap:7px; }.node b {font-size:9px}.node small {font-size:8px}.node-icon {width:25px;height:25px}.node.one{left:-3%;}.node.two{right:-3%;}.node.three{left:-3%;}.node.four{right:-3%;}
+      .section { padding:68px 0; }.services { grid-template-columns:1fr; }.service-card { min-height:unset; }.split,.contact-grid { grid-template-columns:1fr;gap:35px; }.pillars { grid-template-columns:1fr;gap:23px; }.cta { padding:35px 25px;align-items:flex-start;flex-direction:column; }.field-row { grid-template-columns:1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { html{scroll-behavior:auto} *,*:before,*:after{transition:none!important;animation:none!important} }
+  </style>
+</head>
+<body>
+  <div class="announcement"><span>●</span> SECURITY • NETWORK • OPERATIONS — BUILT AROUND YOUR BUSINESS</div>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#home" aria-label="RivanCorp home"><span class="brand-mark">R</span><span>RivanCorp<small>SECURE. CONNECT. OPERATE.</small></span></a>
+      <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#services">Services</a><a href="#approach">Our approach</a><a href="#operations">Operations</a><a href="#contact">About</a>
+        <a class="btn btn-primary" href="#contact">Talk to our team <span>↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Your technology. Under control.</div>
+          <h1>Stay secure.<br>Stay connected.<br><em>Stay ahead.</em></h1>
+          <p class="hero-copy">Modern businesses need more than tools. RivanCorp brings security expertise, resilient network engineering, and operational visibility together to keep your business moving.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#contact">Talk to an expert <span>↗</span></a>
+            <a class="btn btn-ghost" href="#services">Explore our services <span>↓</span></a>
+          </div>
+          <div class="trust-line"><span class="trust-dots"><i></i><i></i><i></i></span> Proactive protection. Reliable infrastructure. Clear visibility.</div>
+        </div>
+        <div class="visual" aria-label="Illustration of connected security and network operations">
+          <div class="orbit"></div>
+          <div class="core">
+            <div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 39 10v11c0 10-6.4 18-15 23C15.4 39 9 31 9 21V10L24 4Z"/><path d="m17 24 5 5 10-11"/></svg><strong>RIVANCORP</strong></div>
+          </div>
+          <div class="node one"><span class="node-icon">⌁</span><span><b>Cybersecurity</b><small>Threat visibility</small></span></div>
+          <div class="node two"><span class="node-icon">◎</span><span><b>Network</b><small>Resilient connectivity</small></span></div>
+          <div class="node three"><span class="node-icon">◉</span><span><b>SOC</b><small>Security operations</small></span></div>
+          <div class="node four"><span class="node-icon">▦</span><span><b>NOC</b><small>Network operations</small></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">What we do</div>
+          <h2>One partner for your security and infrastructure.</h2>
+          <p>From the network edge to the security operations floor, we help you build a technological environment that is dependable, observable, and ready to scale.</p>
+        </div>
+        <div class="services" id="services">
+          <article class="service-card"><div class="service-icon">⌑</div><h3>Cybersecurity</h3><p>Strengthen your security posture with practical defenses, risk-focused guidance, and continuous improvement.</p><a class="arrow-link" href="#contact">Explore security ↗</a></article>
+          <article class="service-card"><div class="service-icon">⌘</div><h3>Network Engineering</h3><p>Design, implement, and optimize secure, high-performing networks across campus, data center, and cloud.</p><a class="arrow-link" href="#contact">Explore networking ↗</a></article>
+          <article class="service-card"><div class="service-icon">◉</div><h3>Security Operations (SOC)</h3><p>Improve threat detection and response with security monitoring, alert triage, investigation, and incident support.</p><a class="arrow-link" href="#operations">Explore SOC ↗</a></article>
+          <article class="service-card"><div class="service-icon">▦</div><h3>Network Operations (NOC)</h3><p>Keep critical services available through infrastructure monitoring, incident coordination, and performance visibility.</p><a class="arrow-link" href="#operations">Explore NOC ↗</a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="operations">
+      <div class="container split">
+        <div>
+          <div class="eyebrow">Always-on awareness</div>
+          <h2>See what is happening. Know what to do next.</h2>
+          <p class="muted">Security and network events should not live in separate silos. RivanCorp helps bring operational signals together so teams can make informed decisions and respond with confidence.</p>
+          <ul class="check-list">
+            <li><span class="check">✓</span><span><strong>Detect earlier</strong><br><span class="muted">Identify unusual activity and infrastructure issues before they escalate.</span></span></li>
+            <li><span class="check">✓</span><span><strong>Respond with clarity</strong><br><span class="muted">Use defined workflows, escalation paths, and actionable incident context.</span></span></li>
+            <li><span class="check">✓</span><span><strong>Improve continuously</strong><br><span class="muted">Turn operational insights into stronger controls and more resilient services.</span></span></li>
+          </ul>
+        </div>
+        <div class="feature-panel">
+          <div class="panel-top"><span>OPERATIONS OVERVIEW</span><span class="live">● LIVE CONCEPT</span></div>
+          <div class="metric-grid">
+            <div class="metric"><small>Security visibility</small><strong>24/7</strong><span>Continuous monitoring model</span></div>
+            <div class="metric"><small>Network health</small><strong>●</strong><span>Proactive oversight</span></div>
+            <div class="metric"><small>Incident workflow</small><strong>01</strong><span>Detect → Triage → Respond</span></div>
+            <div class="metric"><small>Service focus</small><strong>360°</strong><span>End-to-end perspective</span></div>
+          </div>
+          <div class="activity">
+            <div class="activity-row"><span><i class="status"></i>Security event review</span><span>Monitored</span></div>
+            <div class="activity-row"><span><i class="status"></i>Network availability</span><span>Observed</span></div>
+            <div class="activity-row"><span><i class="status"></i>Incident coordination</span><span>Ready</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="approach">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">The RivanCorp approach</div>
+          <h2>Technology is complex. Your operating model should feel clear.</h2>
+          <p>We focus on the fundamentals that make IT environments safer and easier to run.</p>
+        </div>
+        <div class="pillars">
+          <div class="pillar"><strong>Understand the environment</strong><p>Start with your business goals, current architecture, risks, and operational requirements.</p></div>
+          <div class="pillar"><strong>Build the right foundation</strong><p>Apply fit-for-purpose security controls and network designs without unnecessary complexity.</p></div>
+          <div class="pillar"><strong>Operate and improve</strong><p>Use monitoring, documentation, and repeatable processes to strengthen reliability over time.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt">
+      <div class="container">
+        <div class="cta">
+          <div><h2>Make your next move a more secure one.</h2><p>Let's talk about your security, network, SOC, or NOC requirements.</p></div>
+          <a class="btn btn-primary" href="#contact">Start a conversation <span>↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="container contact-grid">
+        <div>
+          <div class="eyebrow">Let's connect</div>
+          <h2>Tell us what you need to protect or improve.</h2>
+          <p class="muted">Share a little about your environment and priorities. The RivanCorp team can use that context to start a useful conversation.</p>
+          <p class="muted" style="font-size:12px;margin-top:25px">RivanCorp<br>Security • Network • SOC • NOC</p>
+        </div>
+        <form class="contact-form" id="contactForm">
+          <div class="field-row"><input name="name" placeholder="Your name" aria-label="Your name" required><input name="email" type="email" placeholder="Work email" aria-label="Work email" required></div>
+          <input name="company" placeholder="Company / organization" aria-label="Company or organization">
+          <input name="service" placeholder="What can we help with? (Security, Network, SOC, NOC)" aria-label="Service of interest">
+          <textarea name="message" placeholder="Tell us about your goals or challenges..." aria-label="Message" required></textarea>
+          <button class="btn btn-primary" type="submit">Prepare inquiry <span>↗</span></button>
+          <div class="form-note" id="formNote">Demo form: connect this form to your preferred email or CRM endpoint before publishing.</div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <a class="brand" href="#home"><span class="brand-mark">R</span><span>RivanCorp<small>SECURE. CONNECT. OPERATE.</small></span></a>
+      <div class="footer-links"><a href="#services">Services</a><a href="#approach">Approach</a><a href="#contact">Contact</a></div>
+      <span>© <span id="year"></span> RivanCorp. All rights reserved.</span>
+    </div>
+  </footer>
+  <script>
+    const menuButton = document.querySelector('.menu-toggle');
+    const nav = document.querySelector('.nav-links');
+    menuButton.addEventListener('click', () => {
+      const isOpen = nav.classList.toggle('open');
+      menuButton.setAttribute('aria-expanded', String(isOpen));
+      menuButton.textContent = isOpen ? '✕' : '☰';
+    });
+    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+      nav.classList.remove('open');
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.textContent = '☰';
+    }));
+    document.getElementById('year').textContent = new Date().getFullYear();
+    document.getElementById('contactForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const subject = encodeURIComponent('RivanCorp website inquiry');
+      const body = encodeURIComponent(
+        `Name: ${form.get('name')}\nEmail: ${form.get('email')}\nCompany: ${form.get('company')}\nService: ${form.get('service')}\n\n${form.get('message')}`
+      );
+      document.getElementById('formNote').textContent =
+        'The form is ready. Connect a verified company email or CRM endpoint to receive submissions.';
+      // Intentionally no invented recipient or backend endpoint.
+    });
+  </script>
+</body>
+</html>

@@ -775,30 +775,56 @@ iptables -L DOCKER-USER -n -v
 
 ## DNS - BIND9
 
-### Step 1 - Access DNS-A via Bash
+### Step 1 - Modify the sshd file of the DNS-A Container
 
-__Modify the sshd file of the container__
+__Access the DNS-A container__
 ~~~
-!@Linux
+!@NetOps
 docker exec -it DNS-A sh
+~~~
 
+<br>
+
+__Set a password for the admin account within DNS-A__
+~~~
+!@NetOps >> DNS-A
 passwd admin
+
+New password: C1sc0123
+Retype password: C1sc0123
+~~~
+
+<br>
+
+__Access the sshd file and Modify Port 22 > 2253__
+~~~
+!@NetOps >> DNS-A
 nano /etc/ssh/sshd_config
 ~~~
 
 <br>
 
-__Modify Port 22 > 2253
+__Remove the # then change 22 to 2253__
 ~~~
-Port 2253
+#Port 22   >>   Port 2253
 ~~~
 
 <br>
 
 __Restart SSHD of DNS-A__
 ~~~
-!@Linux
+!@NetOps >> DNS-A
 /usr/sbin/sshd
+~~~
+
+<br>
+
+__Exit out of the DNS-A shell to return to NetOps terminal__
+~~~
+!@NetOps >> DNS-A
+/ # 
+/ # exit
+[root@localhost dockerfiles]# 
 ~~~
 
 
@@ -810,21 +836,22 @@ __Restart SSHD of DNS-A__
 ### Step 2 - Modify Bind9 Configuration File
 __Become Sudo__
 ~~~
-!@Linux
+!@DNS-A
 sudo su
-> C1sc0123
+
+[sudo] password for admin:  C1sc0123
 ~~~
 
 <br>
 
 ~~~
-!@Linux
+!@DNS-A
 nano /etc/bind/named.conf
 ~~~
 
 <br>
 
-__Modify Listening Ports on named.conf__
+__Replace the configurations on named.conf__
 ~~~
 options {
         listen-on port 53 { any; };
@@ -875,7 +902,7 @@ zone "." IN {
 
 ### Step 3 - Create required directories with Bind9 Service Permissions
 ~~~
-!@Linux
+!@DNS-A
 mkdir -p /var/bind/data
 mkdir -p /run/named
 chown -R named:named /var/bind
@@ -884,7 +911,7 @@ chown -R named:named /run/named
 
 <br>
 
-__Verification__
+__Verification : If no error, then it's working properly__
 ~~~
 !@Linux
 named-checkconf /etc/bind/named.conf
@@ -896,10 +923,10 @@ named-checkconf /etc/bind/named.conf
 &nbsp;
 
 
-### Step 4 - Start Bind9
+### Step 4 - Start Bind9 on DNS-A
 ~~~
-!@Linux
-/usr/sbin/named -c /etc/bind/named.conf -g -u named
+!@DNS-A
+/usr/sbin/named -c /etc/bind/named.conf -u named
 ~~~
 
 
@@ -908,7 +935,7 @@ named-checkconf /etc/bind/named.conf
 &nbsp;
 
 
-### Step 5 - Create ForwardLookup Zone for rivancorp.com
+### Step 5 - Create a domain: 
 
 | Record        | IP                | Alias         |  
 | ---           | ---               | ---           |

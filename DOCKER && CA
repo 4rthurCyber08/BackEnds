@@ -140,7 +140,7 @@ __COMMANDS__
 
 ~~~
 !@NetOps
-mkdir -p ~/dockerfiles ; cd ~/dockerfiles
+cd ~/dockerfiles
 nano PKIServices-Rocky
 ~~~
 
@@ -720,8 +720,8 @@ __Allow pki-net to web-net. Assign the appropriate bridge ID__
 ~~~
 !@NetOps
 iptables -I DOCKER-USER 1 \
--i br-e7e5dbd625ec \
--o br-5db1c53b58d6 \
+-i br-531c106227fa \
+-o br-e220e8a5659f \
 -s 192.168.100.0/24 \
 -d 192.168.200.0/24 \
 -j ACCEPT
@@ -733,8 +733,8 @@ __Allow web-net to pki-net__
 ~~~
 !@NetOps
 iptables -I DOCKER-USER 2 \
--i br-5db1c53b58d6 \
--o br-e7e5dbd625ec \
+-i br-e220e8a5659f \
+-o br-531c106227fa \
 -s 192.168.200.0/24 \
 -d 192.168.100.0/24 \
 -j ACCEPT

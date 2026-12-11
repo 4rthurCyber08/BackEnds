@@ -250,7 +250,7 @@ sudo docker build -t debian-pki:v13-iter1 -f PKIServices-Debian .
 &nbsp;
 
 
-### Step 3 - Build Images for WEB-Services containers
+### Step 3 - Build Images for WEB-Services containers. [Add Curl]
 
 <!-- ### ### ###   ROCKY LINUX VERSION   ### ### ### -->
 
@@ -720,8 +720,8 @@ __Allow pki-net to web-net. Assign the appropriate bridge ID__
 ~~~
 !@NetOps
 iptables -I DOCKER-USER 1 \
--i br-531c106227fa \
--o br-e220e8a5659f \
+-i br-e7e5dbd625ec \
+-o br-5db1c53b58d6 \
 -s 192.168.100.0/24 \
 -d 192.168.200.0/24 \
 -j ACCEPT
@@ -733,8 +733,8 @@ __Allow web-net to pki-net__
 ~~~
 !@NetOps
 iptables -I DOCKER-USER 2 \
--i br-e220e8a5659f \
--o br-531c106227fa \
+-i br-5db1c53b58d6 \
+-o br-e7e5dbd625ec \
 -s 192.168.200.0/24 \
 -d 192.168.100.0/24 \
 -j ACCEPT
@@ -775,7 +775,7 @@ iptables -L DOCKER-USER -n -v
 
 ## DNS - BIND9
 
-### Step 1 - Modify the sshd file of the DNS-A Container
+### Step 1 - Modify the sshd file of the DNS-A Container in order to change the SSH port number assigned for DNS-A
 
 __Access the DNS-A container__
 ~~~
@@ -799,6 +799,7 @@ Retype password: C1sc0123
 __Access the sshd file and Modify Port 22 > 2253__
 ~~~
 !@NetOps >> DNS-A
+sudo su
 nano /etc/ssh/sshd_config
 ~~~
 
@@ -913,7 +914,7 @@ chown -R named:named /run/named
 
 __Verification : If no error, then it's working properly__
 ~~~
-!@Linux
+!@DNS-A
 named-checkconf /etc/bind/named.conf
 ~~~
 
@@ -1075,6 +1076,15 @@ search localdomain
 options ndots:0
 ~~~
 
+
+
+
+
+
+
+
+
+
 <br>
 <br>
 
@@ -1128,7 +1138,7 @@ Service Accounts per Distro:
 3. ubuntu:nginx
 ~~~
 !@WEB-A
-sudo chown -R root:root /var/www/hyperbytes.com
+sudo chown -R root:www-data /var/www/hyperbytes.com
 sudo chmod 755 /var/www/hyperbytes.com
 sudo chmod 755 /var/www/hyperbytes.com/html
 sudo chmod 644 /var/www/hyperbytes.com/html/index.html
@@ -1193,8 +1203,20 @@ nginx -t
 nginx -s reload
 ~~~
 
+<br>
 
-&nbsp;
+Hard Refresh on browser CTRL + SHIFT + R
+
+
+
+
+
+
+
+
+<br>
+<br>
+
 ---
 &nbsp;
 
@@ -1207,27 +1229,112 @@ nginx -s reload
 
 
 
+### Host the website for www.centriguard.com
 
-
-### Step 5 - Create html directories on WEB-B for a specific domain
+### Step 1 - Create an entry for a Forward Lookup Zone for centriguard.com
 ~~~
-!@Linux
-mkdir -p /var/www/domain.com/html
+!@DNS-A
+nano /etc/bind/named.conf
+~~~
+
+<br>
+
+__named.conf__
+~~~
+!@DNS-A
+zone "centriguard.com" IN {
+    type master;
+    file "/var/bind/centriguard.com.zone";
+};
+~~~
+
+<br>
+
+__Create the forward lookup zone__
+~~~
+!@DNS-A
+nano /var/bind/centriguard.com.zone
+~~~
+
+<br>
+
+__centriguard.com.zone__
+~~~
+$TTL 86400
+
+@   IN  SOA ns.centriguard.com. admin.centriguard.com. (
+        2026120802  ; Serial
+        3600        ; Refresh
+        1800        ; Retry
+        604800      ; Expire
+        86400       ; Negative Cache TTL
+)
+
+; Name Servers
+@       IN  NS      ns.centriguard.com.
+
+; A Records
+@       IN  A       192.168.102.100
+ns      IN  A       192.168.102.100
+www     IN  A       192.168.102.100
+weba    IN  A       192.168.200.10
+webb    IN  A       192.168.200.20
+ca      IN  A       192.168.100.10
+ica     IN  A       192.168.100.20
+
+; CNAME Records
+noc     IN  CNAME   www.centriguard.com.
+soc     IN  CNAME   www.centriguard.com.
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2 - Verify and Reload Server
+
+__Verify Permissions__
+~~~
+!@DNS-A
+chown named:named /var/bind/centriguard.com.zone
+chmod 640 /var/bind/centriguard.com.zone
+~~~
+
+<br>
+
+__Reload Server__
+~~~
+!@DNS-A
+rndc reload
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3 - Create html directories on WEB-A for centriguard.com
+~~~
+!@WEB-B
+mkdir -p /var/www/centriguard.com/html
 ~~~
 
 <br>
 
 __Create HTML Files within the directory__
 ~~~
-!@Linux
-nano /var/www/domain.com/html/index.html
+!@WEB-B
+nano /var/www/centriguard.com/html/index.html
 ~~~
 
 <br>
 
 __index.html__
 ~~~
-PASTE HTML HERE
+PASTE HTML HERE CENTRIGUARD.COM HTML CONTENTS
 ~~~
 
 
@@ -1236,14 +1343,17 @@ PASTE HTML HERE
 &nbsp;
 
 
-### Step 2 - Assign proper permissions
+### Step 4 - Assign proper permissions
+Service Accounts per Distro:
+1. rocky:nginx
+2. alma:root
+3. ubuntu:nginx
 ~~~
-!@Linux - rocky:nginx    alma:root
-sudo chown -R root:root /var/www/domain.com
-sudo chmod 755 /var/www/domain.com
-sudo chmod 755 /var/www/domain.com/html
-sudo chmod 644 /var/www/domain.com/html/index.html
-sudo chmod 644 /var/www/domain.com/html/login.html
+!@WEB-A
+sudo chown -R root:nginx /var/www/centriguard.com
+sudo chmod 755 /var/www/centriguard.com
+sudo chmod 755 /var/www/centriguard.com/html
+sudo chmod 644 /var/www/centriguard.com/html/index.html
 ~~~
 
 
@@ -1252,31 +1362,31 @@ sudo chmod 644 /var/www/domain.com/html/login.html
 &nbsp;
 
 
-### Step 3 - Configre NGINX Server Block
+### Step 5 - Configre NGINX Server Block for centriguard.com
 ~~~
-!@Linux
-nano /etc/nginx/conf.d/domain.com.conf
+!@WEB-B
+nano /etc/nginx/conf.d/centriguard.com.conf
 ~~~
 
 <br>
 
-__domain.com.conf__
+__centriguard.com.conf__
 ~~~
 server {
     listen 80;
     listen [::]:80;
 
-    server_name soc.domain.com;
+    server_name centriguard.com www.centriguard.com;
 
-    root /var/www/domain.com/html;
+    root /var/www/centriguard.com/html;
     index index.html;
 
     location / {
         try_files $uri $uri/ =404;
     }
 
-    access_log /var/log/nginx/domain.com.access.log;
-    error_log /var/log/nginx/domain.com.error.log;
+    access_log /var/log/nginx/centriguard.com.access.log;
+    error_log /var/log/nginx/centriguard.com.error.log;
 }
 ~~~
 
@@ -1286,9 +1396,21 @@ server {
 &nbsp;
 
 
-### Step 4 - Verify and Restart NGINX
+### Step 6 - Remove the default site
 ~~~
-!@Linux
+!@WEB-B
+rm -f /etc/nginx/sites-enabled/default
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 7 - Verify and Restart NGINX
+~~~
+!@WEB-B
 nginx -t
 nginx -s reload
 ~~~
@@ -1299,9 +1421,32 @@ nginx -s reload
 &nbsp;
 
 
-### Step X - Configure NetOps with NGINX as a proxy
+### Step 8 - Configure 192.168.102.100 as the DNS Server for the PC
 ~~~
-!@Linux
+> Win + R
+  > ncpa.cpl
+~~~
+
+<br>
+
+~~~
+__VMware Virtual Ethernet Adapter for VMnet2__
+> IPv4
+  > DNS: 192.168.102.100
+    > Advanced
+      > Automatic Metric: 1
+~~~
+
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 9 - Configure NetOps with NGINX as a proxy
+~~~
+!@NetOps
 systemctl status nginx
 
 nano /etc/nginx/conf.d/reverse-proxy.conf
@@ -1311,10 +1456,10 @@ nano /etc/nginx/conf.d/reverse-proxy.conf
 
 __reverse-proxy.conf__
 ~~~
-# NOC
+// HYPERBYTES
 server {
     listen 80;
-    server_name noc.domain.com;
+    server_name centriguard.com www.centriguard.com;
 
     location / {
         proxy_pass http://192.168.200.10:80;
@@ -1326,10 +1471,10 @@ server {
     }
 }
 
-# SOC
+// CENTRIGUARD
 server {
     listen 80;
-    server_name soc.domain.com;
+    server_name hyperbytes.com www.hyperbytes.com;
 
     location / {
         proxy_pass http://192.168.200.20:80;

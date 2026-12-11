@@ -1042,7 +1042,7 @@ nslookup ns.hyperbytes.com 192.168.102.100
 &nbsp;
 
 
-### Step 6 - Modify the resolv.conf file of other nodes to use DNS-A as a nameserver
+### Step 6 - Modify the resolv.conf file of other nodes to use DNS-A as a nameserver   [ANSIBLE THIS]
 ~~~
 !@PKI-CA,PKI-ICA,WEB-A,WEB-B
 sudo su
@@ -1092,25 +1092,27 @@ options ndots:0
 
 ## WEB - NGINX
 
-### Step 1 - Create html directories on WEB-A for a specific domain
+### Host the website for www.hyperbytes.com
+
+### Step 1 - Create html directories on WEB-A for hyperbytes.com
 ~~~
-!@Linux
-mkdir -p /var/www/domain.com/html
+!@WEB-A
+mkdir -p /var/www/hyperbytes.com/html
 ~~~
 
 <br>
 
 __Create HTML Files within the directory__
 ~~~
-!@Linux
-nano /var/www/domain.com/html/index.html
+!@WEB-A
+nano /var/www/hyperbytes.com/html/index.html
 ~~~
 
 <br>
 
 __index.html__
 ~~~
-PASTE HTML HERE
+PASTE HTML HERE HYPERBYTES.COM HTML CONTENTS
 ~~~
 
 
@@ -1120,13 +1122,16 @@ PASTE HTML HERE
 
 
 ### Step 2 - Assign proper permissions
+Service Accounts per Distro:
+1. rocky:nginx
+2. alma:root
+3. ubuntu:nginx
 ~~~
-!@Linux - rocky:nginx    alma:root
-sudo chown -R root:root /var/www/domain.com
-sudo chmod 755 /var/www/domain.com
-sudo chmod 755 /var/www/domain.com/html
-sudo chmod 644 /var/www/domain.com/html/index.html
-sudo chmod 644 /var/www/domain.com/html/login.html
+!@WEB-A
+sudo chown -R root:root /var/www/hyperbytes.com
+sudo chmod 755 /var/www/hyperbytes.com
+sudo chmod 755 /var/www/hyperbytes.com/html
+sudo chmod 644 /var/www/hyperbytes.com/html/index.html
 ~~~
 
 
@@ -1135,31 +1140,31 @@ sudo chmod 644 /var/www/domain.com/html/login.html
 &nbsp;
 
 
-### Step 3 - Configre NGINX Server Block
+### Step 3 - Configre NGINX Server Block for hyperbytes.com
 ~~~
-!@Linux
-nano /etc/nginx/conf.d/domain.com.conf
+!@WEB-A
+nano /etc/nginx/conf.d/hyperbytes.com.conf
 ~~~
 
 <br>
 
-__domain.com.conf__
+__hyperbytes.com.conf__
 ~~~
 server {
     listen 80;
     listen [::]:80;
 
-    server_name noc.domain.com;
+    server_name hyperbytes.com www.hyperbytes.com;
 
-    root /var/www/domain.com/html;
+    root /var/www/hyperbytes.com/html;
     index index.html;
 
     location / {
         try_files $uri $uri/ =404;
     }
 
-    access_log /var/log/nginx/domain.com.access.log;
-    error_log /var/log/nginx/domain.com.error.log;
+    access_log /var/log/nginx/hyperbytes.com.access.log;
+    error_log /var/log/nginx/hyperbytes.com.error.log;
 }
 ~~~
 
@@ -1169,7 +1174,19 @@ server {
 &nbsp;
 
 
-### Step 4 - Verify and Restart NGINX
+### Step 4 - Remove the default site
+~~~
+!@WEB-A
+rm -f /etc/nginx/sites-enabled/default
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5 - Verify and Restart NGINX
 ~~~
 !@Linux
 nginx -t
@@ -1180,6 +1197,16 @@ nginx -s reload
 &nbsp;
 ---
 &nbsp;
+
+
+
+
+
+
+
+
+
+
 
 
 ### Step 5 - Create html directories on WEB-B for a specific domain

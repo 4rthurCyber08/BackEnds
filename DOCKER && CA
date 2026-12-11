@@ -935,35 +935,35 @@ named-checkconf /etc/bind/named.conf
 &nbsp;
 
 
-### Step 5 - Create a domain: 
+### Step 5 - Create a domain: hyperbytes.com with DNS records
 
-| Record        | IP                | Alias         |  
-| ---           | ---               | ---           |
-| apex          | 192.168.102.100   |               |
-| ns1           | 192.168.102.100   | rivancorp.com |
-| www           | 192.168.102.100   | rivancorp.com |
-| noc           | 192.168.102.100   | rivancorp.com |
-| soc           |                   | rivancorp.com |
-| web1          | 192.168.200.10    |               |
-| web2          | 192.168.200.20    |               |
-| ca            | 192.168.100.10    |               |
-| ica           | 192.168.100.20    |               |
+| Record | Record Name | IP/ALIAS        |  
+| ---    | ---         | ---             |
+| apex   | @           | 192.168.102.100 |
+| A      | ns          | 192.168.102.100 |
+| A      | www         | 192.168.102.100 |
+| CNAME  | noc         | www             |
+| CNAME  | soc         | www             |
+| A      | weba        | 192.168.200.10  |
+| A      | webb        | 192.168.200.20  |
+| A      | ca          | 192.168.100.10  |
+| A      | ica         | 192.168.100.20  |
 
 
 <br>
 
 ~~~
-!@Linux
+!@DNS-A
 nano /etc/bind/named.conf
 ~~~
 
 <br>
 
-__named.conf__
+__Add an entry for a forward lookup zone for hyperbytes.com__
 ~~~
-zone "rivancorp.com" IN {
+zone "hyperbytes.com" IN {
     type master;
-    file "/var/bind/rivancorp.com.zone";
+    file "/var/bind/hyperbytes.com.zone";
 };
 ~~~
 
@@ -973,19 +973,19 @@ zone "rivancorp.com" IN {
 &nbsp;
 
 
-### Step 6 - Create Zone File for rivancorp.com
+### Step 6 - Create a Zone File for hyperbytes.com
 ~~~
-!@Linux
-nano /var/bind/rivancorp.com.zone
+!@DNS-A
+nano /var/bind/hyperbytes.com.zone
 ~~~
 
 <br>
 
-__rivancorp.com.zone__
+__hyperbytes.com.zone__
 ~~~
 $TTL 86400
 
-@   IN  SOA ns1.rivancorp.com. admin.rivancorp.com. (
+@   IN  SOA ns.hyperbytes.com. admin.hyperbytes.com. (
         2026120802  ; Serial
         3600        ; Refresh
         1800        ; Retry
@@ -994,56 +994,86 @@ $TTL 86400
 )
 
 ; Name Servers
-@       IN  NS      ns1.rivancorp.com.
+@       IN  NS      ns.hyperbytes.com.
 
 ; A Records
 @       IN  A       192.168.102.100
-ns1     IN  A       192.168.102.100
-web1    IN  A       192.168.200.10
-web2    IN  A       192.168.200.20
+ns      IN  A       192.168.102.100
+www     IN  A       192.168.102.100
+weba    IN  A       192.168.200.10
+webb    IN  A       192.168.200.20
 ca      IN  A       192.168.100.10
 ica     IN  A       192.168.100.20
 
 ; CNAME Records
-www     IN  CNAME   rivancorp.com.
-noc     IN  CNAME   rivancorp.com.
-soc     IN  CNAME   rivancorp.com.
+noc     IN  CNAME   www.hyperbytes.com.
+soc     IN  CNAME   www.hyperbytes.com.
 ~~~
 
 <br>
 
 __Verify Permissions__
 ~~~
-!@Linux
-chown named:named /var/bind/rivancorp.com.zone
-chmod 640 /var/bind/rivancorp.com.zone
+!@DNS-A
+chown named:named /var/bind/hyperbytes.com.zone
+chmod 640 /var/bind/hyperbytes.com.zone
 ~~~
 
 <br>
 
 __Reload Server__
 ~~~
-!@Linux
+!@DNS-A
 rndc reload
 ~~~
 
 <br>
 
-__Verification__
+__Verification : Check if there are syntax errors__
 ~~~
-!@Linux
+!@DNS-A
 named-checkconf /etc/bind/named.conf
-nslookup ns1.rivancorp.com 192.168.102.100
+nslookup ns.hyperbytes.com 192.168.102.100
 ~~~
 
 
+&nbsp;
+---
+&nbsp;
 
 
+### Step 6 - Modify the resolv.conf file of other nodes to use DNS-A as a nameserver
+~~~
+!@PKI-CA,PKI-ICA,WEB-A,WEB-B
+sudo su
+nano /etc/resolv.conf
+~~~
 
+<br>
 
+__resolv.conf__
+~~~
+nameserver 192.168.102.100
+search localdomain
+options ndots:0
+~~~
 
+<br>
 
+~~~
+!@NetOps, DNS-A
+sudo su
+nano /etc/resolv.conf
+~~~
 
+<br>
+
+__resolv.conf__
+~~~
+nameserver 127.0.0.1
+search localdomain
+options ndots:0
+~~~
 
 <br>
 <br>

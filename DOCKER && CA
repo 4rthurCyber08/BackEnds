@@ -1273,6 +1273,10 @@ sudo chmod 755 /var/www/hyperbytes.com/html
 sudo chmod 644 /var/www/hyperbytes.com/html/index.html
 ~~~
 
+<br>
+
+chmod | Read [4] | Write [2] | Execute [1]
+
 
 &nbsp;
 ---
@@ -1417,7 +1421,7 @@ Service Accounts per Distro:
 2. alma:root
 3. ubuntu:nginx
 ~~~
-!@WEB-A
+!@WEB-B
 sudo chown -R root:nginx /var/www/centriguard.com
 sudo chmod 755 /var/www/centriguard.com
 sudo chmod 755 /var/www/centriguard.com/html
@@ -1519,10 +1523,10 @@ nano /etc/nginx/conf.d/reverse-proxy.conf
 
 __reverse-proxy.conf__
 ~~~
-// HYPERBYTES
+# HYPERBYTES
 server {
     listen 80;
-    server_name centriguard.com www.centriguard.com;
+    server_name hyperbytes.com www.hyperbytes.com;
 
     location / {
         proxy_pass http://192.168.200.10:80;
@@ -1534,10 +1538,10 @@ server {
     }
 }
 
-// CENTRIGUARD
+# CENTRIGUARD
 server {
     listen 80;
-    server_name hyperbytes.com www.hyperbytes.com;
+    server_name centriguard.com www.centriguard.com;
 
     location / {
         proxy_pass http://192.168.200.20:80;

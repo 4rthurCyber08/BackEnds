@@ -1672,63 +1672,53 @@ server {
 
 ## CERTIFICATE AUTHORITY
 
-OpenSSL CA
-
-### Step 1: Install OpenSSL
-
-!@Linux
-sudo dnf update -y
-sudo dnf install openssl openssl-devel -y
-
-
-
-
-### Step 2: Set Hostnames (OPTIONAL - DOCKER)
-!@Linux
-sudo hostnamectl set-hostname ROOT-CA
-sudo hostnamectl set-hostname INTERMEDIATE-CA
-sudo -i
-
-
-sudo nano /etc/hosts
-/// hosts ///
-192.168.100.10 PKI-CA
-192.168.100.20 PKI-ICA
-192.168.100.30 WWW
-///
-
-
-
-
-
-### Step 3: Create the Root CA
-!@Linux - Setup Directories
+### Step 1: Setup Files and Directories
+~~~
+!@PKI-CA
 mkdir -p /home/admin/ca/{certs,crl,newcerts,private}
 cd /home/admin/ca
 chmod 700 private
 chown -R admin /home/admin/ca
+~~~
 
+<br>
 
-!@Linux - Setup CRL
+__Create Serial and CRLNumber__
+~~~
+!@PKI-CA
 touch index.txt
 echo 1000 > serial
 echo 1000 > crlnumber
+~~~
+
+<br>
+
+| Directory/file | Purpose                                |
+| ---            | ---                                    |
+| certs	         | Issued certificates                    |
+| crl	         | Certificate revocation lists           |
+| newcerts	     | Database copies of issued certificates |
+| private	     | CA private key                         |
+| index.txt	     | Certificate issuance database          |
+| serial	     | Next certificate serial number         |
+| crlnumber    	 | Next CRL number                        |
 
 
-Directory/file	Purpose
----             ---
-certs	        Issued certificates
-crl	            Certificate revocation lists
-newcerts	    Database copies of issued certificates
-private	        CA private key
-index.txt	    Certificate issuance database
-serial	        Next certificate serial number
-crlnumber	    Next CRL number
+&nbsp;
+---
+&nbsp;
 
 
-!@Linux - CA Configuration File
+### Step 2: Create the ROOT CA Configuration File
+~~~
+!@PKI-CA
 sudo nano /home/admin/ca/openssl.cnf
-///
+~~~
+
+<br>
+
+__openssl.cnf__
+~~~
 [ ca ]
 default_ca = CA_default
 
@@ -1803,10 +1793,17 @@ keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
 [ crl_ext ]
 
 authorityKeyIdentifier = keyid:always
-///
+~~~
 
 
-!@Linux - Root CA Private Key
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3: Create the ROOT CA Private Key
+~~~
+!@PKI-CA
 cd /home/admin/ca
 
 sudo openssl genpkey \
@@ -1815,8 +1812,17 @@ sudo openssl genpkey \
 -pkeyopt rsa_keygen_bits:2048 \
 -out private/ca.key.pem
 chmod 400 private/ca.key.pem
+~~~
 
-!@Linux - Root CA
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4: Generate ROOT CA Certificate
+~~~
+!@PKI-CA
 openssl req \
 -config openssl.cnf \
 -key private/ca.key.pem \
@@ -1825,38 +1831,57 @@ openssl req \
 -sha256 \
 -extensions v3_ca \
 -out certs/ca.cert.pem
+~~~
+
+<br>
+
+__Verification__
+~~~
+!@PKI-CA
+openssl x509 -in certs/ca.cert.pem -text -noout
+~~~
 
 
+&nbsp;
+---
+&nbsp;
 
 
-### Step 4: Create the INTERMEDIATE CA
-!@Linux - Setup Directories
+### Step 5: Setup Files and Directories for the Intermediate CA
+~~~
+!@PKI-ICA
 mkdir -p /home/admin/ica/{certs,crl,csr,newcerts,private}
 cd /home/admin/ica
 chmod 700 private
 chown -R admin /home/admin/ica
+~~~
 
+<br>
 
-!@Linux - Setup CRL
+__Create Serial and CRLNumber__
+~~~
+!@PKI-ICA
 touch index.txt
 echo 1000 > serial
 echo 1000 > crlnumber
+~~~
 
 
-Directory/file	Purpose
----             ---
-certs	        Issued certificates
-crl	            Certificate revocation lists
-newcerts	    Database copies of issued certificates
-private	        CA private key
-index.txt	    Certificate issuance database
-serial	        Next certificate serial number
-crlnumber	    Next CRL number
+&nbsp;
+---
+&nbsp;
 
 
-!@Linux - INTERMEDIATE CA Configuration File
+### Step 2: Create the INTERMEDIATE CA Configuration File
+~~~
+!@PKI-ICA
 sudo nano /home/admin/ica/openssl.cnf
-///
+~~~
+
+<br>
+
+__openssl.cnf__
+~~~
 [ ca ]
 default_ca = CA_default
 
@@ -1885,7 +1910,7 @@ cert_opt          = ca_default
 
 policy            = policy_loose
 unique_subject    = no
-copy_extensions   = none
+copy_extensions   = copy
 
 [ policy_loose ]
 
@@ -1928,7 +1953,6 @@ subjectKeyIdentifier   = hash
 authorityKeyIdentifier = keyid,issuer
 keyUsage               = critical, digitalSignature, keyEncipherment
 extendedKeyUsage       = serverAuth
-subjectAltName         = @alt_names
 
 [ client_cert ]
 
@@ -1946,10 +1970,17 @@ IP.1  = 192.168.100.20
 [ crl_ext ]
 
 authorityKeyIdentifier = keyid:always
-///
+~~~
 
 
-!@Linux - INTERMEDIATE CA Private Key
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3: Create the INTERMEDIATE CA Private Key
+~~~
+!@PKI-ICA
 cd /home/admin/ica
 
 sudo openssl genpkey \
@@ -1957,24 +1988,43 @@ sudo openssl genpkey \
 -aes-256-cbc \
 -pkeyopt rsa_keygen_bits:2048 \
 -out private/ica.key.pem
-
 chmod 400 private/ica.key.pem
+~~~
 
 
-!@Linux - Generate CSR
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4: Generate a Certificate Signing Request for the INTERMEDIATE CA
+~~~
+!@PKI-ICA
 openssl req \
 -config openssl.cnf \
 -new -sha256 \
 -key private/ica.key.pem \
 -out csr/ica.csr.pem
+~~~
 
 
-!@Linux - Transfer CSR to ROOT CA
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5: Transfer then sign the CSR using the ROOT CA
+__Transfer via SCP__
+~~~
+!@PKI-ICA
 scp /home/admin/ica/csr/ica.csr.pem \
-admin@192.168.100.10:/home/admin/ca/
+    admin@192.168.100.10:/home/admin/ca/
+~~~
 
+<br>
 
-!@Linux - Sign the CSR
+~~~
+!@PKI-CA
 cd /home/admin/ca
 
 openssl ca \
@@ -1985,37 +2035,385 @@ openssl ca \
 -md sha256 \
 -in /home/admin/ca/ica.csr.pem \
 -out /home/admin/ca/newcerts/ica.cert.pem
+~~~
 
 
-!@Linux - Transfer Signed CSR and Root CA Certificate to INTERMEDIATE CA
+&nbsp;
+---
+&nbsp;
+
+
+### Step 6: Transfer both the signed INTERMEDIATE CERT and ROOT CA back to the INTERMEDIATE CA
+__Transfer__
+~~~
+!@PKI-CA
 scp /home/admin/ca/certs/ca.cert.pem \
-admin@192.168.100.20:/home/admin/ica/certs/
+    admin@192.168.100.20:/home/admin/ica/certs/
 
 scp /home/admin/ca/newcerts/ica.cert.pem \
-admin@192.168.100.20:/home/admin/ica/certs/
+    admin@192.168.100.20:/home/admin/ica/certs/
+~~~
 
 
+&nbsp;
+---
+&nbsp;
 
 
 ### Step 5 - Verify Certificate Chain on INTERMEDIATE CA
-!@Linux
+~~~
+!@PKI-ICA
 cd /home/admin/ica
 
 openssl verify \
 -CAfile certs/ca.cert.pem \
 certs/ica.cert.pem
+~~~
+
+<br>
+
+__Verify CA Contents__
+~~~
+!@PKI-ICA
+openssl x509 -in certs/ica.cert.pem -text -noout
+~~~
 
 
 
 
 
-### Step 6 - Setup WWW with NGINX
-!@Linux
-dnf install nginx -y
 
 
 
 
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+
+### HTTPS
+
+### Step 1: Create a Private Key for hyperbytes.com
+__Create Directories__
+~~~
+!@WEB-A
+mkdir -p /etc/nginx/ssl ; mkdir -p /etc/nginx/ssl/cnf
+cd /etc/nginx/ssl
+
+sudo chmod 775 /etc/nginx/ssl
+~~~
+
+<br>
+
+__Generate Private Key: hyperbytes.com__
+~~~
+sudo openssl genpkey \
+-algorithm RSA \
+-aes-256-cbc \
+-pkeyopt rsa_keygen_bits:2048 \
+-out hyperbytes.key.pem
+chmod 400 hyperbytes.key.pem
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2: Generate a Certificate Signing Request for hyperbytes.com
+__Create a Configuration file for hyperbytes.com__
+~~~
+!@WEB-A
+nano cnf/hyperbytes.com.cnf
+~~~
+
+<br>
+
+__hyperbytes.com.cnf__
+~~~
+[ req ]
+default_bits       = 2048
+prompt             = no
+default_md         = sha256
+distinguished_name = dn
+req_extensions     = req_ext
+
+[ dn ]
+C  = PH
+ST = NCR
+L  = Manila
+O  = Hyperbytes
+CN = hyperbytes.com
+
+[ req_ext ]
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = hyperbytes.com
+DNS.2 = www.hyperbytes.com
+~~~
+
+<br>
+
+__Generate CSR__
+~~~
+!@WEB-A
+openssl req \
+-config cnf/hyperbytes.com.cnf \
+-new -sha256 \
+-key hyperbytes.key.pem \
+-out hyperbytes.csr.pem
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3: Transfer then sign the CSR using the ROOT CA
+__Transfer via SCP__
+~~~
+!@WEB-A
+cd /etc/nginx/ssl
+
+scp hyperbytes.csr.pem \
+    admin@192.168.100.20:/home/admin/ica/csr/
+~~~
+
+<br>
+
+~~~
+!@PKI-ICA
+cd /home/admin/ica
+
+openssl ca \
+-config openssl.cnf \
+-extensions server_cert \
+-days 365 \
+-md sha256 \
+-in /home/admin/ica/csr/hyperbytes.csr.pem \
+-out /home/admin/ica/newcerts/hyperbytes.cert.pem
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4: Transfer both the signed HYPERBYTES CERT, ROOT CA, and INTERMEDIATE CA back to WEB-A
+__Transfer__
+~~~
+!@PKI-ICA
+scp /home/admin/ica/certs/ica.cert.pem \
+    admin@192.168.200.10:/etc/nginx/ssl/
+
+scp /home/admin/ica/newcerts/hyperbytes.cert.pem \
+    admin@192.168.200.10:/etc/nginx/ssl/
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5: Generate the full certificate chain
+~~~
+!@WEB-A
+cd /etc/nginx/ssl
+
+cat /etc/nginx/ssl/hyperbytes.cert.pem \
+    /etc/nginx/ssl/ica.cert.pem \
+    > /etc/nginx/ssl/hyperbytes-fullchain.pem
+~~~
+
+<br>
+
+__Verification__
+~~~
+!@WEB-A
+openssl verify \
+-CAfile /etc/nginx/ssl/ca.cert.pem \
+-untrusted /etc/nginx/ssl/ica.cert.pem \
+/etc/nginx/ssl/hyperbytes.cert.pem
+~~~
+
+
+
+
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+
+### ACTIVITY - Generate Certificates for centriguard
+
+
+
+
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+
+### HTTPS
+
+### Step 1: Modify the Service BLOCK for hyperbytes.com
+~~~
+!@WEB-A
+nano /etc/nginx/conf.d/hyperbytes.com.conf
+~~~
+
+__hyperbytes.com.conf__
+~~~
+server {
+    listen 80;
+    listen [::]:80;
+
+    server_name hyperbytes.com www.hyperbytes.com;
+
+    root /var/www/hyperbytes.com/html;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/hyperbytes.com.access.log;
+    error_log /var/log/nginx/hyperbytes.com.error.log;
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+
+    server_name hyperbytes.com www.hyperbytes.com;
+
+    root /var/www/hyperbytes.com/html;
+    index index.html;
+
+    ssl_certificate /etc/nginx/ssl/hyperbytes-fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/hyperbytes.key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    access_log /var/log/nginx/hyperbytes.com.access.log;
+    error_log /var/log/nginx/hyperbytes.com.error.log;
+}
+~~~
+
+<br>
+
+__Decrypt the private key__
+~~~
+!@WEB-A
+cd /etc/nginx/ssl
+
+cp /etc/nginx/ssl/hyperbytes.key.pem \
+   /etc/nginx/ssl/hyperbytes.key.pem.encrypted
+~~~
+
+<br>
+
+~~~
+!@WEB-A
+openssl pkey \
+-in /etc/nginx/ssl/hyperbytes.key.pem.encrypted \
+-out /etc/nginx/ssl/hyperbytes.key.pem
+~~~
+
+<br>
+
+~~~
+!@WEB-A
+chown root:root /etc/nginx/ssl/hyperbytes.key.pem
+chmod 600 /etc/nginx/ssl/hyperbytes.key.pem
+~~~
+
+<br>
+
+~~~
+!@NetOps
+ss -lntp
+docker stop WEB-A
+docker start WEB-A
+~~~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SOLUTION
+~~~
+ss -lntp
+docker stop WEB-A
+docker start WEB-A
+~~~
 
 
 ### Next

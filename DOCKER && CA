@@ -1013,6 +1013,17 @@ soc     IN  CNAME   www.hyperbytes.com.
 
 <br>
 
+__Values__
+TTL = 24hrs cache
+Serial = Used by secondary DNS to know when to synchronize with the SOA.  Format [YYYYMMDDXX], XX=Revision
+Refresh = Every 24hrs Secondary DNS Zones check the Serial Number if it needs to update it's records.
+Retry = Secondary DNS Retry Interval
+Expire = Secondary DNS cached records expiration
+Negative Cache TTL = Negative responses such as: NXDOMAIN: The requested domain name does not exist; and, NODATA: The domain exists, but the requested record type does not.
+
+
+<br>
+
 __Verify Permissions__
 ~~~
 !@DNS-A

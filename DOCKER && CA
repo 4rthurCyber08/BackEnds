@@ -534,6 +534,15 @@ sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
 
 <br>
 
+
+__Commands__
+-d	Detached	Runs the container in the background.
+-i	Interactive	Keeps STDIN open, even if you're not attached to the container.
+-t	TTY	Allocates a pseudo-terminal (terminal interface).
+
+
+<br>
+
 __PKI-CA__
 ~~~
 !@NetOps
@@ -570,9 +579,9 @@ sudo docker run -dit \
   --hostname WEB-A \
   --network web-net \
   --ip 192.168.200.10 \
-  -p 2210:22 \
-  -p 8010:80 \
-  -p 8410:443 \
+  -p 192.168.102.100:2210:22 \
+  -p 192.168.102.100:8010:80 \
+  -p 192.168.102.100:8410:443 \
   ubuntu-web:v24-iter1
 ~~~
 
@@ -586,9 +595,9 @@ sudo docker run -dit \
   --hostname WEB-B \
   --network web-net \
   --ip 192.168.200.20 \
-  -p 2220:22 \
-  -p 8020:80 \
-  -p 8420:443 \
+  -p 192.168.102.100:2220:22 \
+  -p 192.168.102.100:8020:80 \
+  -p 192.168.102.100:8420:443 \
   alma-web:v9-iter1
 ~~~
 
@@ -1083,7 +1092,7 @@ nano /etc/resolv.conf
 
 __resolv.conf__
 ~~~
-nameserver 127.0.0.1
+nameserver 192.168.102.100
 search localdomain
 options ndots:0
 ~~~

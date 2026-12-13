@@ -2356,7 +2356,7 @@ server {
 
 <br>
 
-__Decrypt the private key__
+__Create a backup of the encrypted private key__
 ~~~
 !@WEB-A
 cd /etc/nginx/ssl
@@ -2367,6 +2367,7 @@ cp /etc/nginx/ssl/hyperbytes.key.pem \
 
 <br>
 
+__Decrypt the private key__
 ~~~
 !@WEB-A
 openssl pkey \
@@ -2394,6 +2395,128 @@ docker start WEB-A
 
 
 
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+### HTTPS with SSL/TLS Termination/Offloading
+__Define Backend Upstreams__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/upstreams.conf
+~~~
+
+<br>
+
+__upstreams.conf__
+~~~
+upstream hyperbytes_backend {
+    server 192.168.200.10:80;
+    server 192.168.200.20:80;
+    least_conn;
+}
+
+upstream centriguard_backend {
+    server 192.168.200.20:80;
+    server 192.168.200.10:80;
+    least_conn;
+}
+~~~
+
+<br>
+
+__Configure hyperbytes.com__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/hyperbytes.com.conf
+~~~
+
+<br>
+
+__hyperbytes.com.conf__
+~~~
+# Redirect HTTP to HTTPS
+server {
+    listen 80;
+    server_name hyperbytes.com www.hyperbytes.com;
+
+    return 301 https://$host$request_uri;
+}
+
+# HTTPS reverse proxy
+server {
+    listen 443 ssl;
+    server_name hyperbytes.com www.hyperbytes.com;
+
+    ssl_certificate /etc/letsencrypt/live/hyperbytes.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/hyperbytes.com/privkey.pem;
+
+    location / {
+        proxy_pass http://hyperbytes_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+~~~
+
+<br>
+
+
+_Configure centriguard.com__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/centriguard.com.conf
+~~~
+
+<br>
+
+__centriguard.com.conf__
+~~~
+# Redirect HTTP to HTTPS
+server {
+    listen 80;
+    server_name centriguard.com www.centriguard.com;
+
+    return 301 https://$host$request_uri;
+}
+
+# HTTPS reverse proxy
+server {
+    listen 443 ssl;
+    server_name centriguard.com www.centriguard.com;
+
+    ssl_certificate /etc/letsencrypt/live/centriguard.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/centriguard.com/privkey.pem;
+
+    location / {
+        proxy_pass http://centriguard_backend;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+~~~
 
 
 

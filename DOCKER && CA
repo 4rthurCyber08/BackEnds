@@ -2566,34 +2566,17 @@ server {
 ~~~
 
 
+&nbsp;
+---
+&nbsp;
 
 
-
-
-
-
-
-
-
-
-
-
-SOLUTION
+### Step 6: Verify Permissions
 ~~~
-ss -lntp
-docker stop WEB-A
-docker start WEB-A
+!@NetOps
+chown -R root:root /etc/nginx
+chmod 755 /etc/nginx
+chmod 755 /etc/nginx/conf.d
 ~~~
 
 
-### Next
-Generating a web server certificate.
-Issuing a client certificate.
-Creating certificate chains.
-Generating and publishing CRLs.
-Testing certificate-based Cisco IKEv2 authentication.
-
-
-
-docker images -a
- docker rmi db1901a0a961

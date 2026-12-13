@@ -2183,7 +2183,7 @@ openssl req \
 &nbsp;
 
 
-### Step 3: Transfer then sign the CSR using the ROOT CA
+### Step 3: Transfer then sign the CSR using the INTERMEDIATE CA
 __Transfer via SCP__
 ~~~
 !@WEB-A
@@ -2218,6 +2218,9 @@ openssl ca \
 __Transfer__
 ~~~
 !@PKI-ICA
+scp /home/admin/ica/certs/ca.cert.pem \
+    admin@192.168.200.10:/etc/nginx/ssl/
+
 scp /home/admin/ica/certs/ica.cert.pem \
     admin@192.168.200.10:/etc/nginx/ssl/
 
@@ -2253,58 +2256,12 @@ openssl verify \
 ~~~
 
 
-
-
-
-
-
-
-
-
-<br>
-<br>
-
+&nbsp;
 ---
 &nbsp;
 
 
-
-
-
-
-
-
-
-
-### ACTIVITY - Generate Certificates for centriguard
-
-
-
-
-
-
-
-
-
-
-<br>
-<br>
-
----
-&nbsp;
-
-
-
-
-
-
-
-
-
-
-### HTTPS
-
-### Step 1: Modify the Service BLOCK for hyperbytes.com
+### Step 6: Modify the Service BLOCK for hyperbytes.com
 ~~~
 !@WEB-A
 nano /etc/nginx/conf.d/hyperbytes.com.conf
@@ -2379,7 +2336,7 @@ openssl pkey \
 
 ~~~
 !@WEB-A
-chown root:root /etc/nginx/ssl/hyperbytes.key.pem
+chown root:www-data -R /etc/nginx/ssl/*
 chmod 600 /etc/nginx/ssl/hyperbytes.key.pem
 ~~~
 
@@ -2416,59 +2373,171 @@ docker start WEB-A
 
 
 ### HTTPS with SSL/TLS Termination/Offloading
-__Define Backend Upstreams__
+
+### Step 1: Generate a Certificate Signing Request for the proxy host
+__Create a Configuration file for netopsproxy__
 ~~~
 !@NetOps
-nano /etc/nginx/conf.d/upstreams.conf
+mkdir -p /etc/nginx/ssl/{cnf,csr,certs}
+cd /etc/nginx/ssl
+nano cnf/netopsproxy.cnf
 ~~~
 
 <br>
 
-__upstreams.conf__
+__netopsproxy.cnf__
 ~~~
-upstream hyperbytes_backend {
-    server 192.168.200.10:80;
-    server 192.168.200.20:80;
-    least_conn;
-}
+[ req ]
+default_bits       = 2048
+prompt             = no
+default_md         = sha256
+distinguished_name = dn
+req_extensions     = req_ext
 
-upstream centriguard_backend {
-    server 192.168.200.20:80;
-    server 192.168.200.10:80;
-    least_conn;
-}
+[ dn ]
+C  = PH
+ST = NCR
+L  = Makati
+O  = Rivancorp
+OU = WEB
+CN = Rivancorp Host Proxy
+
+[ req_ext ]
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = hyperbytes.com
+DNS.2 = www.hyperbytes.com
+DNS.3 = centriguard.com
+DNS.4 = www.centriguard.com
 ~~~
 
 <br>
 
-__Configure hyperbytes.com__
+__Generate CSR__
 ~~~
 !@NetOps
-nano /etc/nginx/conf.d/hyperbytes.com.conf
+openssl req \
+-config cnf/netopsproxy.conf \
+-new -sha256 \
+-key localhost.key \
+-out csr/netopsproxy.csr.pem
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 2: Transfer then sign the CSR using the INTERMEDIATE CA
+__Transfer via SCP__
+~~~
+!@NetOps
+cd /etc/nginx/ssl
+
+scp csr/netopsproxy.csr.pem \
+    admin@192.168.100.20:/home/admin/ica/csr/
 ~~~
 
 <br>
 
-__hyperbytes.com.conf__
 ~~~
-# Redirect HTTP to HTTPS
-server {
-    listen 80;
-    server_name hyperbytes.com www.hyperbytes.com;
+!@PKI-ICA
+cd /home/admin/ica
 
-    return 301 https://$host$request_uri;
-}
+openssl ca \
+-config openssl.cnf \
+-extensions server_cert \
+-days 365 \
+-md sha256 \
+-in /home/admin/ica/csr/netopsproxy.csr.pem \
+-out /home/admin/ica/newcerts/netopsproxy.cert.pem
+~~~
 
-# HTTPS reverse proxy
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 3: Transfer both the signed NETOPSPROXY CERT, ROOT CA, and INTERMEDIATE CA back to NETOPS
+__Transfer__
+~~~
+!@PKI-ICA
+scp /home/admin/ica/certs/ca.cert.pem \
+    root@192.168.102.100:/etc/nginx/ssl/certs
+
+scp /home/admin/ica/certs/ica.cert.pem \
+    root@192.168.102.100:/etc/nginx/ssl/certs
+
+scp /home/admin/ica/newcerts/netopsproxy.cert.pem \
+    root@192.168.102.100:/etc/nginx/ssl/certs
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 4: Generate the full certificate chain
+~~~
+!@NetOps
+cd /etc/nginx/ssl
+
+cat /etc/nginx/ssl/certs/netopsproxy.cert.pem \
+    /etc/nginx/ssl/certs/ica.cert.pem \
+    > /etc/nginx/ssl/netopsproxy-fullchain.pem
+~~~
+
+<br>
+
+__Verification__
+~~~
+!@WEB-A
+openssl verify \
+-CAfile /etc/nginx/ssl/certs/ca.cert.pem \
+-untrusted /etc/nginx/ssl/certs/ica.cert.pem \
+/etc/nginx/ssl/certs/netopsproxy.cert.pem
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Step 5: Create Server Block how HTTPS to centriguard and hyperbytes
+
+__Output the contents of reverse-proxy.conf__
+~~~
+!@NetOps
+cat /etc/nginx/conf.d/reverse-proxy.conf 
+~~~
+
+<br>
+
+__Configure https for hyperbytes.com & centriguard.com__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/ssl.com.conf
+~~~
+
+<br>
+
+__ssl.com.conf__
+~~~
+# HTTPS HYPERBYTES
 server {
     listen 443 ssl;
     server_name hyperbytes.com www.hyperbytes.com;
 
-    ssl_certificate /etc/letsencrypt/live/hyperbytes.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/hyperbytes.com/privkey.pem;
+    ssl_certificate /etc/nginx/ssl/netopsproxy-fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/localhost.key;
 
     location / {
-        proxy_pass http://hyperbytes_backend;
+        proxy_pass http://web_backend;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -2476,39 +2545,17 @@ server {
         proxy_set_header X-Forwarded-Proto https;
     }
 }
-~~~
 
-<br>
-
-
-_Configure centriguard.com__
-~~~
-!@NetOps
-nano /etc/nginx/conf.d/centriguard.com.conf
-~~~
-
-<br>
-
-__centriguard.com.conf__
-~~~
-# Redirect HTTP to HTTPS
-server {
-    listen 80;
-    server_name centriguard.com www.centriguard.com;
-
-    return 301 https://$host$request_uri;
-}
-
-# HTTPS reverse proxy
+# HTTPS CENTRIGUARD
 server {
     listen 443 ssl;
     server_name centriguard.com www.centriguard.com;
 
-    ssl_certificate /etc/letsencrypt/live/centriguard.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/centriguard.com/privkey.pem;
+    ssl_certificate /etc/nginx/ssl/netopsproxy-fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/localhost.key;
 
     location / {
-        proxy_pass http://centriguard_backend;
+        proxy_pass http://web_backend;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

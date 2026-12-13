@@ -2580,3 +2580,45 @@ chmod 755 /etc/nginx/conf.d
 ~~~
 
 
+
+
+
+
+
+
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+
+
+
+
+
+
+
+### PAM
+~~~
+!@NetOps
+nmcli connection add \
+type ethernet \
+con-name NAT \
+ifname ens160 \
+ipv4.method manual \
+ipv4.addresses 208.8.8.100/24 \
+ipv4.gateway 208.8.8.2 \
+autoconnect yes
+
+nmcli connection up NAT
+~~~
+
+<br>
+
+Hosts pam.rivan.com  208.8.8.100
+
+Access pam.rivan.com:4000

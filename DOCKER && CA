@@ -1,3 +1,14 @@
+# LAB OBJECTIVES
+1. Deploy and Manage Containers
+2. Setup DNS (Bind9)
+3. Setup Web Hosting (NGINX)
+4. Configure a Loadbalancer and Reverse Proxy
+5. Setup PKI Certificate Authority
+6. Configure TLS/SSL Termination/Offloading
+7. Deploy and Manage Databases
+*8. Use Ansible to Deploy/Configure Containers
+
+
 
 ### Modify NameServer
 ~~~

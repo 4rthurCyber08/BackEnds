@@ -1,0 +1,205 @@
+Topics:
+- Docker Container
+- Container Networks
+- Container Policies
+- Reverse Proxy
+- Loadbalancer
+
+
+### 1. Download NGINX:ALPINE image (Optional)
+~~~
+!@NetOPS
+cd ~dockerimages/
+docker pull nginx:alpine
+docker -o nginx-alpine.tar nginx:alpine
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### 2. Create a Docker Network
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 10.80.10.0/24 \
+  --gateway 10.80.10.100 \
+  noc-apps
+~~~
+
+<br>
+
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 10.80.20.0/24 \
+  --gateway 10.80.20.100 \
+  soc-apps
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### 3. Create NGINX HTML Files
+~~~
+!@NetOps
+cd /
+mkdir -p nginx-host/{noc,soc}/html
+cd nginx-host
+tree
+~~~
+
+<br>
+
+~~~
+!@NetOps
+nano noc/html/index.html
+~~~
+
+<br>
+
+__noc/html/index.html__
+~~~
+PAST HTML CONTENTS
+~~~
+
+<br>
+
+~~~
+!@NetOps
+nano soc/html/index.html
+~~~
+
+<br>
+
+__soc/html/index.html__
+~~~
+PAST HTML CONTENTS
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### 3. Deploy Containers
+~~~
+!@NetOps
+docker run -dit \
+ --name NOC-1 \
+ --hostname NOC-1 \
+ --network noc-apps \
+ --ip 10.80.10.101 \
+ -p 192.168.102.100:8081:80 \
+ -v /nginx-host/noc/html:/usr/share/nginx/html:ro,Z \
+ nginx:alpine
+~~~
+
+<br>
+
+~~~
+!@NetOps
+docker run -dit \
+ --name SOC-1 \
+ --hostname SOC-1 \
+ --network soc-apps \
+ --ip 10.80.20.101 \
+ -p 192.168.102.100:8082:80 \
+ -v /nginx-host/soc/html:/usr/share/nginx/html:ro,Z \
+ nginx:alpine
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### 4. LoadBalancing and Proxy
+__Deploy More Containers__
+~~~
+!@NetOps
+docker run -dit \
+ --name NOC-2 \
+ --hostname NOC-2 \
+ --network noc-apps \
+ --ip 10.80.10.102 \
+ -v /nginx-host/noc/html:/usr/share/nginx/html:ro,Z \
+ nginx:alpine
+~~~
+
+<br>
+
+~~~
+!@NetOps
+docker run -dit \
+ --name NOC-3 \
+ --hostname NOC-3 \
+ --network noc-apps \
+ --ip 10.80.10.103 \
+ -v /nginx-host/noc/html:/usr/share/nginx/html:ro,Z \
+ nginx:alpine
+~~~
+
+
+<br>
+<br>
+
+
+__Configure Main Host NGINX__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/noc-apps.conf
+~~~
+
+<br>
+
+__/etc/nginx/conf.d/noc-apps.conf__
+~~~
+# NOC-APPS
+upstream noc_webapps {
+  # Load Balancing Algorithm
+  least_conn;
+
+  # Backend web servers
+  server 10.80.10.101:80 max_fails=3 fail_timeout=10s;
+  server 10.80.10.102:80 max_fails=3 fail_timeout=10s;
+  server 10.80.10.103:80 max_fails=3 fail_timeout=10s;
+
+  # Connection Reuse
+  keepalive 32;
+}
+
+
+# Frontend Listener
+## NOC-APPS
+server {
+  listen 80;
+  server_name 192.168.102.100;
+  
+  location / {
+    proxy_pass http://noc_webapps;
+
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+~~~
+
+<br>
+
+~~~
+!@NetOps
+systemctl restart nginx
+~~~

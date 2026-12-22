@@ -1,3 +1,10 @@
+On VSCode, install the ff:
+- Database Client JDBC : Author, Database Client
+- MySQL
+
+
+
+*Everything is Case Sensitive*
 
 ###
 SELECT - Specify one or more fields
@@ -173,14 +180,6 @@ CREATE TABLE employees (
 
 
 ###
-Update Contents
-
-UPDATE employees
-  SET department = 'IT'
-  WHERE id = 1;
-
-
-###
 Schema 
 *Keep it simple*
 
@@ -217,3 +216,148 @@ INSERT into users
     VALUES
     (1, 'David', 34, 'US', 'DavidDev', 'insertPractice', false);
 
+
+### CRUD
+   --  DBd     HTTP
+Create CREATE  POST
+Read   SELECT  GET
+Update INSERT  PUT     PATCH  UPDATE
+Delete DELETE  DELETE
+
+
+###
+Auto Increment
+- IDs  INTEGERs
+- Key Words, POSTGRESQL = SERIAL
+
+CREATE TABLE users2(
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    country_code TEXT NOT NULL,
+    username TEXT NOT NULL,
+    password TEXT NOT NULL,
+    is_admin BOOLEAN
+);
+
+INSERT INTO users2
+  (name, age, country_code, username, password, is_admin)
+  VALUES
+  ('Lance', 20, 'US', 'LanChr', 'C1sc0123', false);
+
+INSERT INTO users2
+  (name, age, country_code, username, password, is_admin)
+  VALUES
+  ('Aerin', 30, 'PH', 'aer1n', 'C1sc0123', true);
+
+
+###
+MANUAL ENTRY
+
+Dynamic Interpolation to inject into SQL
+
+~~~
+sqlQuery += int.Sprintf('
+  INSERT INTO users(name, age, country_code)
+  VALUES ('%s', %v, %s);
+', user.Name, user.Age, user.CountryCode)
+~~~
+
+###
+Count
+
+SELECT count(*) from employees;
+
+
+###
+Update Contents
+- WHERE
+
+UPDATE employees
+  SET department = 'IT'
+  WHERE id = 1;
+
+
+SELECT name FROM users WHERE power_level >= 9000;
+
+SELECT * FROM users
+SELECT username FROM users WHERE is_admin=true;
+
+
+###
+NULL Values
+
+IS NULL
+SELECT name FROM users WHERE first_name IS NULL;
+SELECT name FROM users WHERE first_name IS NOT NULL;
+
+
+###
+DELETE statement
+
+DELETE from employees
+  WHERE id=251;
+
+*Preferably use a SELECT first
+
+SELECT from employees
+  WHERE id=251;
+
+
+
+###
+DATABASE BACKUPS
+- Snapshot Daily
+  - AWS S3 Bucket
+  - Cloud Storage
+
+ProdDBd  | ProdDBd Snapshot | 
+---        ---                --- 
+
+
+###
+Updates
+
+UPDATE employees
+SET job_title = 'Backend', Salary = 5000
+WHERE id=1
+
+
+###
+Object-Relational Mappings
+
+
+###
+Aliases
+
+SELECT employees_id AS id, employee_name AS name
+FROM employees;
+
+###
+If Function
+
+IIF(carA > car8, 'If condition is true', 'If condition is false')
+
+SELECT quantity,
+  IIF(quantity < 10, "Orger more", "In Stock") AS directive
+  from products
+
+
+###
+Between Clause
+
+SELECT employee_name, salary
+FROM employees
+WHERE salary BETWEEN 30000 and 50000;
+
+          NOT BETWEEN
+
+
+###
+Distinct
+
+SELECT DISTINCT previous_company
+  FROM employees;
+
+SELECT DISTINCT country_code FROM users;
+  

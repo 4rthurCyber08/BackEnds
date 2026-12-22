@@ -1,10 +1,12 @@
 POSTGRESQL
 
 ### 1. Pull POSTGRESQL
+~~~
 docker pull postgres:18
-
+~~~
 
 ### 2. Run POSTGRESQL As a container
+~~~
 docker run -d \
   --name postgres-lab \
   -e POSTGRES_USER=admin \
@@ -13,10 +15,25 @@ docker run -d \
   -p 5432:5432 \
   -v postgres_data:/var/lib/postgresql \
   postgres:18
-
+~~~
 
 ### 3. Access POSTGRESQL
+~~~
 docker exec -it postgres-lab \
   psql -U admin -d SQL-LAB
+~~~
 
+### 4. Create User Accounts and Permissions
+~~~
+GRANT CONNECT ON DATABASE hyperbytes TO hyperbytes_app;
 
+GRANT USAGE ON SCHEMA public TO hyperbytes_app;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE users
+TO hyperbytes_app;
+
+GRANT USAGE, SELECT
+ON ALL SEQUENCES IN SCHEMA public
+TO hyperbytes_app;
+~~~

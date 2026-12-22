@@ -217,3 +217,74 @@ INSERT into users
     VALUES
     (1, 'David', 34, 'US', 'DavidDev', 'insertPractice', false);
 
+
+
+###
+TASK:
+| ADMIN ||
+| id | name is_manager | department |
+
+
+| HR    ||
+| id | name is_manager | department |
+
+
+| DEPARTMENTS |
+| id | name  |
+
+
+CREATE TABLE departments (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL
+);
+
+INSERT into departments (id, name) 
+  values (1, 'ADMIN');
+INSERT into departments (id, name)
+  values (2, 'HR');
+INSERT into departments (id, name) 
+  values (3, 'IT');
+INSERT into departments (id, name)
+  values (4, 'FINANCE');
+
+
+CREATE TABLE admin_department (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  is_manager BOOLEAN,
+  department_id INTEGER,
+  CONSTRAINT id_departments
+  FOREIGN KEY (department_id)
+  REFERENCES departments(id)
+);
+
+INSERT into admin_department 
+  (id, name, is_manager, department_id) 
+  VALUES
+  (1, 'John Smith', true, 1);
+
+INSERT into admin_department 
+  (id, name, is_manager, department_id) 
+  VALUES
+  (2, 'Jason Berkley', false, 1);
+
+
+CREATE TABLE hr_department (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  is_manager BOOLEAN,
+  department_id INTEGER,
+  CONSTRAINT id_departments
+  FOREIGN KEY (department_id)
+  REFERENCES departments(id)
+);
+
+INSERT into hr_department 
+  (id, name, is_manager, department_id) 
+  VALUES
+  (1, 'Max Kennedy', false, 2);
+
+INSERT into hr_department 
+  (id, name, is_manager, department_id) 
+  VALUES
+  (2, 'John Matron', false, 2);

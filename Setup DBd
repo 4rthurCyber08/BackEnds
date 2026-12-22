@@ -23,17 +23,32 @@ docker exec -it postgres-lab \
   psql -U admin -d SQL-LAB
 ~~~
 
-### 4. Create User Accounts and Permissions
-~~~
-GRANT CONNECT ON DATABASE hyperbytes TO hyperbytes_app;
 
-GRANT USAGE ON SCHEMA public TO hyperbytes_app;
+
+### 4. Create User Accounts and Permissions
+Create User
+~~~
+CREATE USER user1
+WITH PASSWORD 'C1sc0123';
+~~~
+
+Create Database with specific permission and ownership
+~~~
+CREATE DATABASE hyperbytes
+OWNER user1;
+~~~
+
+
+
+~~~
+GRANT CONNECT ON DATABASE hyperbytes TO user1;
+GRANT USAGE ON SCHEMA public TO user1;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
 ON TABLE users
-TO hyperbytes_app;
+TO user1;
 
 GRANT USAGE, SELECT
 ON ALL SEQUENCES IN SCHEMA public
-TO hyperbytes_app;
+TO user1;
 ~~~

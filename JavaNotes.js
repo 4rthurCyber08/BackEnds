@@ -368,3 +368,26 @@ var varkey  // Declare Multiple times
 let letkey  // Declare Once in memory
             // Limited to the Block Statement
 
+const constKey = 1 // Read Only - Cannot be reassigned
+
+const s = [1,2,3]
+function editInConst() {
+    s[0] = 2;
+    s[1] = 3;
+    s[2] = 4;
+}
+
+editInConst()
+
+console.log(s);
+
+// PREVENT DATA MUTATIONS
+Object.freeze(s)
+s[0] = 1;
+
+console.log(s);
+
+//Arrow function
+const magic = () => { return "Hello" }
+console.log(magic());
+

@@ -1,0 +1,235 @@
+### 1. Pull PostGreSQL
+~~~
+!@NetOps
+docker pull postgres:18
+~~~
+
+
+### 2. Setup a Docker Network to isolate the PostGreSQL container
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 192.168.69.0/24 \
+  --gateway 192.168.69.1 \
+  postgresql-net
+~~~
+
+
+### 3. Run PostGreSQL in a container
+__Create a directory to bind on the PostGreSQL container from the main host__
+~~~
+!@NetOps
+mkdir /postgres_data
+~~~
+
+~~~
+!@NetOps
+docker run -d \
+  --name postgresql-celtrixit \
+  --network postgresql-net \
+  --ip 192.168.69.101 \
+  -p 192.168.102.100:5401:5432 \
+  -e POSTGRES_USER=admin \
+  -e POSTGRES_PASSWORD=C1sc0123 \
+  -e POSTGRES_DB=celtrixit-db \
+  -v /postgres_data:/var/lib/postgresql \
+  postgres:18
+~~~
+
+
+### 4. Create a user account
+__Access the container via psql__
+~~~
+!@NetOps
+docker exec -it postgresql-celtrixit \
+  psql -U admin -d celtrixit-db
+~~~
+
+__User Account__
+~~~
+!@NetOps-psql
+CREATE USER celtrixit
+WITH PASSWORD 'C1sc0123';
+~~~
+
+__Application User Account : Read-Only if no LOGIN PASSWORD Assigned__
+~~~
+CREATE ROLE celtrixit_app 
+LOGIN PASSWORD 'C1sc0123';
+~~~
+
+
+__Create a Database with specific permission and ownership__
+~~~
+!@NetOps-psql
+CREATE DATABASE "celtrixit-db-1"
+OWNER celtrixit;
+~~~
+
+__celtrixit user account permissions__
+~~~
+!@NetOps-psql
+GRANT CONNECT
+ON DATABASE "celtrixit-db-1"
+TO celtrixit;
+
+GRANT USAGE
+ON SCHEMA public
+TO celtrixit;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON ALL TABLES IN SCHEMA public
+TO celtrixit;
+
+GRANT USAGE, SELECT
+ON ALL SEQUENCES IN SCHEMA public
+TO celtrixit;
+~~~
+
+__celtrixit_app application account permissions__
+~~~
+!@NetOps-psql
+GRANT CONNECT
+ON DATABASE "celtrixit-db-1"
+TO celtrixit_app;
+
+GRANT USAGE
+ON SCHEMA public
+TO celtrixit_app;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON ALL TABLES IN SCHEMA public
+TO celtrixit_app;
+
+GRANT USAGE, SELECT
+ON ALL SEQUENCES IN SCHEMA public
+TO celtrixit_app;
+~~~
+
+
+
+
+### 5. Create a Table to store user account information
+~~~
+!@NetOPS-psql
+\c celtrixit-db-1
+
+CREATE TABLE celtrix_users (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    first_name VARCHAR(16) NOT NULL,
+    middle_initial VARCHAR(5) NOT NULL,
+    last_name VARCHAR(16) NOT NULL,
+    email VARCHAR(128) NOT NULL UNIQUE,
+    username VARCHAR(32) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    is_admin BOOLEAN,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+~~~
+
+
+### 6. Create an HTML and JS File that will send queries to the DBd
+__Sample HTML__
+~~~
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Celtrix Co.</title>
+</head>
+<body>
+    <header></header>
+
+    <main>
+        <section id="register">
+            <form id="register-form">
+                <h2>Account Registration</h2>
+                <label for="username">Username:</label>
+                <input id="username" name="username">
+
+                <label for="password">Password:</label>
+                <input id="password" name="password" type="password">
+
+                <label for="email">Email:</label>
+                <input id="email" name="email">
+
+                <button type="submit" id="submit-button">Create Account</button>
+                <small>
+                    <p id="message"></p>
+                    By registering, you are creating a lab account for this demonstration environment.
+                </small>
+            </form>
+        </section>
+    </main>
+
+    <footer></footer>
+    <script src="app-1.js"></script>
+    <style>
+        input {
+            padding-right: 10px;
+            display: block;
+            margin-bottom: 8px;
+        }
+        button {
+            display: block;
+        }
+    </style>
+</body>
+</html>
+~~~
+
+
+app-1.js
+~~~
+// BACKEND SERVER
+const API_BASE = 'http://192.168.102.100:5401/api';
+
+// Get Username, Password, Email inputs from User
+const FORM = document.getElementById("register-form");
+const MESSAGE = document.getElementById("message");
+const SUBMIT_BUTTON = document.getElementById("submit-button");
+
+
+FORM.addEventListener("submit", async(event) => {
+    event.preventDefault();
+
+    // Clear Contents of all inputs
+    MESSAGE.textContent = "";
+
+    // Disable the submit button while request is being processed
+    SUBMIT_BUTTON.disabled = true;
+
+    // Change the Text of the SUBMIT_BUTTON
+    SUBMIT_BUTTON.textContent = "Creating Account...";
+    
+    // Create an Object to obtain HTML user data
+    const PAYLOAD = {
+        username: FORM.username.value.trim(),
+        email: FORM.email.value.trim(),
+        password: FORM.password.value
+    };
+
+    // Use try to monitor for errors, backend reachability an so on
+    try {
+        const RESPONSE = await fetch(`${API_BASE}/register`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(PAYLOAD)
+        });
+        const RESULT = await RESPONSE.json().catch(() => ({}));
+        if (!RESPONSE.ok) throw new Error(result.error || "Registration failed. Please try again.");
+        MESSAGE.textContent = 'Account Creation Successful';
+        FORM.reset();
+    }   catch (error) {
+        MESSAGE.textContent = 'Unable to reach the server. Please try again later.';
+    }   finally {
+        SUBMIT_BUTTON.disabled = false;
+        SUBMIT_BUTTON.textContent = 'Create Account';
+    }
+});
+~~~

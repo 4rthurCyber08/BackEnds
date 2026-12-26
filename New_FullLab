@@ -1,0 +1,1122 @@
+# Docker
+
+~~~
+!@NetOps
+cd ~/dockerimages
+docker pull nginx:alpine
+docker pull postgres:18
+docker save -o nginx-alpine.tar nginx:alpine
+docker save -o postgres-18.tar postgres:18
+~~~
+
+
+
+
+
+## Deployment
+| Device  | Purpose                       |
+| ---     | ---                           |
+| NetOps  | Proxy, Loadbalancer, TLS Term |
+| WEBS1   | Web Server                    |
+| WEBS2   | Web Server                    |
+| DNS     | DNS Server                    |
+| ENDGINE | Backend Communication         |
+| SQLDB   | SQL Database                  |
+| CA      | Certificate Authority         |
+| ICA     | Intermediate CA               |
+
+
+
+
+
+### Docker Network
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 192.168.10.0/24 \
+  --gateway 192.168.10.1 \
+  WEBS_NET
+~~~
+
+
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 192.168.20.0/24 \
+  --gateway 192.168.20.1 \
+  PKI_NET
+~~~
+
+
+~~~
+!@NetOps
+docker network create \
+  --driver bridge \
+  --subnet 192.168.30.0/24 \
+  --gateway 192.168.30.1 \
+  BACKEND_NET
+~~~
+
+
+
+
+
+### WEB: Deploying Web Servers
+__Create directories for Web Servers__
+~~~
+!@NetOps
+docker run -dit \
+  --name WEBS1 \
+  --hostname WEBS1 \
+  --network WEBS_NET \
+  --ip 192.168.10.101 \
+  -p 8081:80 \
+  -v /webfiles/domains/html:/usr/share/nginx/html:ro,z \
+  nginx:alpine
+~~~
+
+
+~~~
+!@NetOps
+docker run -dit \
+  --name WEBS2 \
+  --hostname WEBS2 \
+  --network WEBS_NET \
+  --ip 192.168.10.102 \
+  -p 8082:80 \
+  -v /webfiles/domains/html:/usr/share/nginx/html:ro,z \
+  nginx:alpine
+~~~
+
+
+__Paste the HTML files for the website__
+~~~
+!@NetOps
+nano /webfiles/domains/html/index.html
+nano /webfiles/domains/html/style.css
+nano /webfiles/domains/html/script.js
+~~~
+
+
+
+
+
+### DNS: Deploying DNS Server
+__Create a Docker File for custom image deployment__
+~~~
+!@NetOps
+cd ~/dockerfiles
+nano DNSServices-Alpine
+~~~
+
+
+__DNSServices-Alpine Build__
+~~~
+FROM alpine:3.22
+
+RUN apk add --no-cache \
+        openssh \
+        openssh-client \
+        iputils \
+        iproute2 \
+        procps \
+        nano \
+        sudo \
+        openssl \
+        openssl-dev \
+        tree \
+        bind \
+        bind-tools && \
+    adduser -D -s /bin/ash admin && \
+    addgroup admin wheel && \
+    echo '%wheel ALL=(ALL:ALL) ALL' >> /etc/sudoers && \
+    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    mkdir -p /run/sshd /etc/bind /var/bind && \
+    printf 'options {\n\
+    directory "/var/bind";\n\
+    listen-on port 53 { any; };\n\
+    listen-on-v6 { any; };\n\
+    allow-query { any; };\n\
+    recursion no;\n\
+};\n' > /etc/bind/named.conf
+
+EXPOSE 22 53/tcp 53/udp
+
+CMD ["/bin/sh", "-c", "ssh-keygen -A && /usr/sbin/sshd && exec /usr/sbin/named -c /etc/bind/named.conf -g -u named"]
+~~~
+
+
+__Build the image__
+~~~
+!@NetOps
+sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
+~~~
+
+
+__Deploy the Container__
+~~~
+!@NetOps
+sudo docker run -dit \
+  --name DNS \
+  --hostname DNS \
+  --network host \
+  alpine-dns:v3-iter1
+~~~
+
+
+__Access the DNS container__
+~~~
+!@NetOps
+docker exec -it DNS sh
+~~~
+
+
+__Set a password for the admin account within DNS__
+~~~
+!@NetOps >> DNS
+passwd admin
+
+New password: C1sc0123
+Retype password: C1sc0123
+~~~
+
+
+__Access the sshd file and Modify Port 22 > 2253__
+~~~
+!@NetOps >> DNS
+sudo su
+nano /etc/ssh/sshd_config
+~~~
+
+
+__Remove the # then change 22 to 2253__
+~~~
+Port 22   >>   Port 2253
+~~~
+
+
+__Restart SSHD of DNS__
+~~~
+!@NetOps >> DNS-A
+/usr/sbin/sshd
+~~~
+
+
+__Exit out of the DNS shell to return to NetOps terminal__
+~~~
+!@NetOps >> DNS-A
+/ # 
+/ # exit
+[root@localhost dockerfiles]# 
+~~~
+
+
+### DNS: Creating Domain Entries
+__Become Sudo__
+~~~
+!@DNS
+sudo su
+
+[sudo] password for admin:  C1sc0123
+~~~
+
+
+~~~
+!@DNS
+nano /etc/bind/named.conf
+~~~
+
+
+__Replace the configurations on named.conf__
+~~~
+options {
+    directory "/var/bind";
+    listen-on port 53 { any; };
+    listen-on-v6 { any; };
+    allow-query { any; };
+    recursion yes;
+    forward only;
+    forwarders {
+      8.8.8.8;
+      1.1.1.1;
+    };
+};
+~~~
+
+
+__FULL (OPTIONAL)__
+~~~
+options {
+        listen-on port 53 { any; };
+        listen-on-v6 port 53 { any; };
+
+        directory       "/var/bind";
+
+        dump-file       "/var/bind/data/cache_dump.db";
+        statistics-file "/var/bind/data/named_stats.txt";
+        memstatistics-file "/var/bind/data/named_mem_stats.txt";
+
+        forwarders {
+                8.8.8.8;
+                1.1.1.1;
+        };
+
+        forward only;
+
+        allow-query     { any; };
+
+        recursion yes;
+
+        dnssec-validation auto;
+
+        pid-file "/run/named/named.pid";
+        session-keyfile "/run/named/session.key";
+};
+
+logging {
+        channel default_debug {
+                file "/var/bind/data/named.run";
+                severity dynamic;
+        };
+};
+
+// Root DNS hints
+zone "." IN {
+        type hint;
+        file "named.ca";
+};
+~~~
+
+
+__Verification : If no error, then it's working properly__
+~~~
+!@DNS
+named-checkconf /etc/bind/named.conf
+~~~
+
+
+__Restart Bind9 on DNS__
+~~~
+!@DNS
+/usr/sbin/named -c /etc/bind/named.conf -u named
+~~~
+
+
+
+
+
+### DNS: Create a zone for celtrixit.com
+| Record | Record Name | IP/ALIAS        |  
+| ---    | ---         | ---             |
+| apex   | @           | 192.168.102.100 |
+| A      | ns          | 192.168.102.100 |
+| A      | www         | 192.168.102.100 |
+| A      | webs1       | 192.168.10.101  |
+| A      | webs2       | 192.168.10.102  |
+| A      | ca          | 192.168.20.101  |
+| A      | ica         | 192.168.20.102  |
+| A      | sql         | 192.168.30.101  |
+| A      | api         | 192.168.30.102  |
+
+
+~~~
+!@DNS
+nano /etc/bind/named.conf
+~~~
+
+
+__Add the zone entry on named.conf__
+~~~
+zone "celtrixit.com" IN {
+    type master;
+    file "/var/bind/celtrixit.com.zone";
+};
+~~~
+
+
+__Create the Zone file for celtrixit.com__
+~~~
+!@DNS
+nano /var/bind/celtrixit.com.zone
+~~~
+
+
+__celtrixit.com.zone__
+~~~
+$TTL 86400
+
+@ IN SOA ns.celtrixit.com.  admin.celtrixit.com. (
+        2026261218  ; Serial
+        1h          ; Refresh
+        30m         ; Retry
+        1w          ; Expire
+        1d          ; Negative Cache TTL
+)
+
+; Name Servers
+@       IN  NS      ns.celtrixit.com.
+
+; A Records
+@       IN  A       192.168.102.100
+ns      IN  A       192.168.102.100
+www     IN  A       192.168.102.100
+webs1   IN  A       192.168.10.101
+webs2   IN  A       192.168.10.102
+ca      IN  A       192.168.20.101
+ica     IN  A       192.168.20.102
+sql     IN  A       192.168.30.101
+api     IN  A       192.168.30.102
+
+; CNAME Records
+smtp     IN  CNAME   celtrixit.com.
+pop      IN  CNAME   celtrixit.com.
+imap     IN  CNAME   celtrixit.com.
+~~~
+
+
+__Verify Permissions__
+~~~
+!@DNS
+chown named:named /var/bind/celtrixit.com.zone
+chmod 640 /var/bind/celtrixit.com.zone
+~~~
+
+
+__Reload Server__
+~~~
+!@DNS
+rndc reload
+~~~
+
+
+__Verification : Check if there are syntax errors__
+~~~
+!@DNS
+named-checkconf /etc/bind/named.conf
+nslookup ns.celtrixit.com 192.168.102.100
+~~~
+
+
+__ Modify the resolv.conf file of other nodes to use DNS as a nameserver__
+~~~
+!@NetOps,CA,ICA,WEBS1,WEBS2,SQL,API,DNS
+sudo su
+nano /etc/resolv.conf
+~~~
+
+<br>
+
+__resolv.conf__
+~~~
+nameserver 192.168.102.100
+search localdomain
+options ndots:0
+~~~
+
+
+
+
+
+### Reverse Proxy && Loadbalancing
+__extra: Create another WebServer - WEBS3__
+~~~
+!@NetOps
+docker run -dit \
+  --name WEBS3 \
+  --hostname WEBS3 \
+  --network WEBS_NET \
+  --dns 192.168.102.100 \
+  --ip 192.168.10.103 \
+  -p 8083:80 \
+  -v /webfiles/domains/html:/usr/share/nginx/html:ro,Z \
+  nginx:alpine
+~~~
+
+
+__Configure NetOps with NGINX as a reverse proxy for internal WebServers__
+~~~
+!@NetOps
+systemctl status nginx
+
+nano /etc/nginx/conf.d/main.conf
+~~~
+
+
+__main.conf__
+~~~
+# BACKEND SERVER GROUP
+upstream web_backend {
+
+  # Load balancing algorithm
+  least_conn;
+
+  # Backend web servers
+  server 192.168.10.101:80 max_fails=3 fail_timeout=10s;
+  server 192.168.10.102:80 max_fails=3 fail_timeout=10s;
+  server 192.168.10.103:80 max_fails=3 fail_timeout=10s;
+  
+  # Connection Reuse
+  keepalive 32;
+}
+
+# FRONTEND LISTENER
+server {
+  listen 80;
+  server_name www.celtrixit.com  celtrixit.com;
+
+  location / {
+    proxy_pass http://web_backend;
+    
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+~~~
+
+
+
+
+
+### PKI: Deploying CAs
+<!-- ### ### ###   ROCKY LINUX VERSION   ### ### ### -->
+
+~~~
+!@NetOps
+cd ~/dockerfiles
+nano PKIServices-Rocky
+~~~
+
+
+__PKIServices-Rocky Build__
+~~~
+FROM rockylinux:9
+
+RUN dnf install -y openssh-server \
+                   openssh-clients \
+                   iputils \
+                   iproute \
+                   procps-ng \
+                   nano \
+                   sudo \
+                   openssl \
+                   openssl-devel \
+                   tree && \
+	useradd -m -s /bin/bash admin && \
+	usermod -aG wheel admin && \
+    sed -i 's/^#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    dnf clean all
+
+EXPOSE 22
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
+~~~
+
+
+__COMMANDS__
+| Args                 | Desc                                                          |
+| ---                  | ---                                                           |
+| FROM rockylinux:9    | Use rockylinux9 Image as Base                                 |
+| RUN dnf install      |  Install the ff Apps in the built Images                      |
+| ssh-keygen -A        | Generate Missing Host Keys                                    |
+| sed -i 's/^#Permit   | Allow Root Account Login via SSH                              |
+| sed -i 's/^#Password | Allow PSK Authentication via SSH                              |
+| dnf clean all        | Removes cached package metadata and downloaded package files. |
+
+
+~~~
+!@NetOps - Build the Image
+sudo docker build -t rocky-pki:v9-iter1 -f PKIServices-Rocky .
+~~~
+
+<!-- ### ### ###    ### ### ### -->
+
+
+<br>
+
+
+<!-- ### ### ###   DEBIAN VERSION   ### ### ### -->
+
+~~~
+!@NetOps 
+cd ~/dockerfiles
+nano PKIServices-Debian
+~~~
+
+
+__PKIServices-Debian Build__
+~~~
+FROM debian:13
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && \
+    apt-get install -y \
+        openssh-server \
+        openssh-client \
+        iputils-ping \
+        iproute2 \
+        procps \
+        nano \
+        sudo \
+        openssl \
+        libssl-dev \
+        tree && \
+    useradd -m -s /bin/bash admin && \
+    usermod -aG sudo admin && \
+    sed -i 's/^#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
+    mkdir -p /run/sshd && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+EXPOSE 22
+
+CMD ["/bin/bash", "-c", "ssh-keygen -A && exec /usr/sbin/sshd -D"]
+~~~
+
+
+~~~
+!@NetOps - Build the Image
+sudo docker build -t debian-pki:v13-iter1 -f PKIServices-Debian .
+~~~
+
+<!-- ### ### ###    ### ### ### -->
+
+
+__Run the PKI Containers__
+~~~
+!@NetOps
+sudo docker run -dit \
+  --name CA \
+  --hostname CA \
+  --network PKI_NET \
+  --ip 192.168.20.101 \
+  --dns 192.168.102.100 \
+  -p 1110:22 \
+  -v /pkifiles/ca:/home/admin/pkifiles/ca:rw,Z \
+  rocky-pki:v9-iter1
+~~~
+
+
+~~~
+!@NetOps
+sudo docker run -dit \
+  --name ICA \
+  --hostname ICA \
+  --network PKI_NET \
+  --ip 192.168.20.102 \
+  --dns 192.168.102.100 \
+  -p 1120:22 \
+  -v /pkifiles/ica:/home/admin/pkifiles/ica:rw,Z \
+  debian-pki:v13-iter1
+~~~
+
+
+__Set Password for the admin account within the containers__
+~~~
+!@NetOps
+sudo docker exec -it CA bash -c "echo 'admin:C1sc0123' | chpasswd"
+sudo docker exec -it ICA bash -c "echo 'admin:C1sc0123' | chpasswd"
+~~~
+
+
+__Create additional directories__
+~~~
+!@NetOps
+cd /pkifiles
+mkdir -p {ca,ica}/{certs,crl,csr,newcerts,private}
+~~~
+
+
+__Create Serial and CRLNumber__
+~~~
+!@CA
+cd /home/admin/pkifiles/ca
+touch index.txt
+echo 1000 > serial
+echo 1000 > crlnumber
+~~~
+
+
+__Create Serial and CRLNumber__
+~~~
+!@ICA
+cd /home/admin/pkifiles/ica
+touch index.txt
+echo 1000 > serial
+echo 1000 > crlnumber
+~~~
+
+
+
+
+
+### PKI: Setting Up the ROOT CA
+__Create the ROOT CA Private Key__
+~~~
+!@CA
+cd /home/admin/pkifiles/ca
+
+openssl genpkey \
+-algorithm RSA \
+-aes-256-cbc \
+-pkeyopt rsa_keygen_bits:2048 \
+-out private/ca.key.pem
+chmod 400 private/ca.key.pem
+~~~
+
+
+__Create the ROOT CA Configuration File__
+~~~
+!@CA
+nano openssl.cnf
+~~~
+
+
+
+__openssl.cnf__
+~~~
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+
+dir               = /home/admin/pkifiles/ca
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+
+database          = $dir/index.txt
+serial            = $dir/serial
+
+private_key       = $dir/private/ca.key.pem
+certificate       = $dir/certs/ca.cert.pem
+
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/ca.crl.pem
+default_crl_days  = 30
+
+default_md        = sha256
+default_days      = 3650
+
+name_opt          = ca_default
+cert_opt          = ca_default
+
+policy            = policy_strict
+unique_subject    = yes
+copy_extensions   = none
+
+[ policy_strict ]
+
+countryName             = match
+stateOrProvinceName     = match
+organizationName        = match
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+
+default_bits        = 4096
+default_md          = sha256
+prompt              = no
+distinguished_name  = req_distinguished_name
+x509_extensions     = v3_ca
+string_mask         = utf8only
+
+[ req_distinguished_name ]
+
+C  = PH
+ST = Metro Manila
+L  = Makati City
+O  = CeltrixIT Corporation
+OU = IT Department
+CN = CeltrixIT Root Certificate
+
+[ v3_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:1
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ v3_intermediate_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:0
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ crl_ext ]
+
+authorityKeyIdentifier = keyid:always
+~~~
+
+
+__Generate the ROOT CA Certificate__
+~~~
+!@CA
+openssl req \
+-config openssl.cnf \
+-key private/ca.key.pem \
+-new -x509 \
+-days 7300 \
+-sha256 \
+-extensions v3_ca \
+-out certs/ca.cert.pem
+~~~
+
+
+__Verification__
+~~~
+!@PKI-CA
+openssl x509 -in certs/ca.cert.pem -text -noout
+~~~
+
+
+
+
+
+### PKI: Setting Up the INTERMEDIATE CA
+__Create the INTERMEDIATE CA Private Key__
+~~~
+!@ICA
+cd /home/admin/pkifiles/ica
+
+openssl genpkey \
+-algorithm RSA \
+-aes-256-cbc \
+-pkeyopt rsa_keygen_bits:2048 \
+-out private/ica.key.pem
+chmod 400 private/ica.key.pem
+~~~
+
+
+__Create the INTERMEDIATE CA Configuration File__
+~~~
+!@ICA
+nano openssl.cnf
+~~~
+
+
+__openssl.cnf__
+~~~
+[ ca ]
+default_ca = CA_default
+
+[ CA_default ]
+
+dir               = /home/admin/pkifiles/ica
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+
+database          = $dir/index.txt
+serial            = $dir/serial
+
+private_key       = $dir/private/ica.key.pem
+certificate       = $dir/certs/ica.cert.pem
+
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/ica.crl.pem
+default_crl_days  = 30
+
+default_md        = sha256
+default_days      = 365
+
+name_opt          = ca_default
+cert_opt          = ca_default
+
+policy            = policy_loose
+unique_subject    = no
+copy_extensions   = copy
+
+[ policy_loose ]
+
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+
+default_bits        = 4096
+default_md          = sha256
+prompt              = no
+distinguished_name  = req_distinguished_name
+string_mask         = utf8only
+
+[ req_distinguished_name ]
+
+C  = PH
+ST = Metro Manila
+L  = Makati City
+O  = CeltrixIT Corporation
+OU = DevOps
+CN = CeltrixIT Intermediate Certificate
+
+[ v3_intermediate_ca ]
+
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:true, pathlen:0
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+
+[ server_cert ]
+
+basicConstraints       = critical, CA:false
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage               = critical, digitalSignature, keyEncipherment
+extendedKeyUsage       = serverAuth
+
+[ client_cert ]
+
+basicConstraints       = critical, CA:false
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+
+[ alt_names ]
+
+DNS.1 = ica.celtrixit.com
+IP.1  = 192.168.20.102
+
+[ crl_ext ]
+
+authorityKeyIdentifier = keyid:always
+~~~
+
+
+__Generate a CSR for the INTERMEDIATE CA__
+~~~
+!@ICA
+openssl req \
+-config openssl.cnf \
+-new -sha256 \
+-key private/ica.key.pem \
+-out csr/ica.csr.pem
+~~~
+
+
+__Verify__
+~~~
+!@ICA
+openssl req -in csr/ica.csr.pem -text -noout
+~~~
+
+
+__On CA, allow admin to write on csr__
+~~~
+!@CA,ICA
+chmod 775  csr
+chmod 775  newcerts
+usermod -aG root admin
+~~~
+
+
+__Transfer the CSR to the ROOT CA__
+~~~
+!@ICA
+scp /home/admin/pkifiles/ica/csr/ica.csr.pem \
+    admin@192.168.20.101:/home/admin/pkifiles/ca/csr/
+~~~
+
+
+__Sign the CSR from the ROOT CA__
+~~~
+!@CA
+openssl ca \
+-config openssl.cnf \
+-extensions v3_intermediate_ca \
+-days 3650 \
+-notext \
+-md sha256 \
+-in /home/admin/pkifiles/ca/csr/ica.csr.pem \
+-out /home/admin/pkifiles/ca/newcerts/ica.cert.pem
+~~~
+
+
+__Verify__
+~~~
+!@CA
+openssl x509 -in newcerts/ica.cert.pem -text -noout
+~~~
+
+
+__Transfer the ROOT CA & GRANTED INTERMEDIATE CA to ICA__
+~~~
+!@CA
+scp /home/admin/pkifiles/ca/certs/ca.cert.pem \
+    admin@192.168.20.102:/home/admin/pkifiles/ica/certs/
+
+scp /home/admin/pkifiles/ca/newcerts/ica.cert.pem \
+    admin@192.168.20.102:/home/admin/pkifiles/ica/certs/
+~~~
+
+
+__Verify Full Certificate Chain on INTERMEDIATE CA__
+~~~
+!@ICA
+openssl verify \
+  -CAfile certs/ca.cert.pem \
+  certs/ica.cert.pem
+~~~
+
+
+
+
+
+### WEB: HTTPS Certificate Chain
+__Generate a CSR for the proxy host__
+~~~
+!@NetOps
+mkdir -p /etc/nginx/ssl/{cnf,csr,certs}
+cd /etc/nginx/ssl
+nano cnf/proxy.cnf
+~~~
+
+
+__proxy.cnf__
+~~~
+[ req ]
+default_bits       = 2048
+prompt             = no
+default_md         = sha256
+distinguished_name = dn
+req_extensions     = req_ext
+
+[ dn ]
+C  = PH
+ST = Metro Manila
+L  = Makati
+O  = CeltrixIT Corporation
+CN = www.celtrixit.com
+
+[ req_ext ]
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = celtrixit.com
+DNS.2 = www.celtrixit.com
+~~~
+
+
+__Generate CSR for the Proxy__
+~~~
+!@NetOps
+openssl req \
+-config cnf/proxy.cnf \
+-new -sha256 \
+-key localhost.key \
+-out csr/proxy.csr.pem
+~~~
+
+
+__Transfer the CSR to the binded directory of CA__
+~~~
+!@NetOps
+cp csr/proxy.csr.pem /pkifiles/ica/csr/
+~~~
+
+
+__Sign the Proxy CSR__
+~~~
+!@ICA
+openssl ca \
+-config openssl.cnf \
+-extensions server_cert \
+-days 30 \
+-md sha256 \
+-in /home/admin/pkifiles/ica/csr/proxy.csr.pem \
+-out /home/admin/pkifiles/ica/newcerts/proxy.cert.pem
+~~~
+
+
+__Copy the Signed Proxy Certificate and the INTERMEDIATE CA to NGINX SSL folder__
+~~~
+!@NetOps
+cd /etc/nginx/ssl
+cp /pkifiles/ica/newcerts/proxy.cert.pem \
+  /etc/nginx/ssl/certs/
+
+cp /pkifiles/ica/certs/ica.cert.pem \
+  /etc/nginx/ssl/certs/
+~~~
+
+
+__Generate the certificate chain for the server proxy
+~~~
+!@NetOps
+cat certs/proxy.cert.pem \
+    certs/ica.cert.pem \
+    > celtrixit-certchain.pem
+~~~
+
+
+__Verify__
+~~~
+!@NetOps
+openssl verify -CAfile /pkifiles/ca/certs/ca.cert.pem  \
+   -untrusted certs/ica.cert.pem certs/proxy.cert.pem 
+~~~
+
+
+
+
+### WEB: HTTPS with TLS Termination/Offloading
+__Modify the existing NGINX Proxy Configuration File__
+~~~
+!@NetOps
+nano /etc/nginx/conf.d/main.conf 
+~~~
+
+__Add on main.conf__
+~~~
+# HTTPS
+server {
+  listen 443 ssl;
+  server_name celtrixit.com  www.celtrixit.com;
+
+  ssl_certificate     /etc/nginx/ssl/celtrixit-certchain.pem;
+  ssl_certificate_key /etc/nginx/ssl/localhost.key;
+
+  location / {
+    proxy_pass http://web_backend;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}
+~~~
+
+
+__Verify Permisisons__
+~~~
+!@NetOps
+chown -R root:root /etc/nginx
+chmod 755 /etc/nginx
+chmod 755 /etc/nginx/conf.d
+~~~
+
+
+__RESTART PROXY NGINX__
+~~~
+!@NetOps
+systemctl restart nginx
+~~~
+
+
+
+
+
+### SQL: 

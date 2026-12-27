@@ -1119,4 +1119,252 @@ systemctl restart nginx
 
 
 
-### SQL: 
+### SQL: Deployment
+~~~
+!@NetOps
+docker run -d \
+  --name SQL \
+  --hostname SQL \
+  --network BACKEND_NET \
+  --ip 192.168.30.101 \
+  --dns 192.168.102.100 \
+  -e POSTGRES_USER=admin \
+  -e POSTGRES_PASSWORD=C1sc0123 \
+  -e POSTGRES_DB=SQL_DB \
+  -p 5432:5432 \
+  -v /sqlfiles:/var/lib/postgresql \
+  postgres:18
+~~~
+
+
+__Access the Database__
+~~~
+!@NetOps
+docker exec -it SQL psql -U admin -d SQL_DB
+~~~
+
+
+__Create a user application account__
+~~~
+!@SQL
+CREATE ROLE celtrixit_app
+  WITH LOGIN PASSWORD 'C1sc0123';
+~~~
+
+
+__Create a Database for celtrixit.com with assigned permissions__
+~~~
+!@SQL
+CREATE DATABASE celtrixit_db
+  OWNER celtrixit_app;
+
+GRANT CONNECT ON DATABASE celtrixit_db TO celtrixit_app;
+GRANT USAGE ON SCHEMA public TO celtrixit_app;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON ALL TABLES IN SCHEMA public
+  TO celtrixit_app;
+
+GRANT USAGE, SELECT
+  ON ALL SEQUENCES IN SCHEMA public
+  TO celtrixit_app;
+~~~
+
+
+__Create tables for the Database__
+~~~
+!@SQL
+CREATE TABLE users_register (
+  id            SERIAL       PRIMARY KEY,
+  username      VARCHAR(32)  UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  first_name    VARCHAR(32)  NOT NULL,
+  last_name     VARCHAR(32)  NOT NULL,
+  email         VARCHAR(255) UNIQUE,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+~~~
+
+
+__Make Sure Table is owned by the right user__
+~~~
+!@SQL
+ALTER TABLE users_register OWNER TO celtrixit_app;
+~~~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### API: Deployment
+__Create a Docker File for custom image deployment__
+~~~
+!@NetOps
+cd ~/dockerfiles
+nano NodeJS-Alpine
+~~~
+
+
+__DNSServices-Alpine Build__
+~~~
+FROM node:22-alpine
+
+ENV NODE_ENV=production
+
+WORKDIR /app
+
+COPY nodefiles/package*.json ./
+
+RUN apk add --no-cache \
+        iputils \
+        iproute2 \
+        procps \
+        nano \
+        sudo \
+        tree && \
+    adduser -D -s /bin/ash admin && \
+    addgroup admin wheel && \
+    npm install --omit=dev && \
+    npm cache clean --force
+
+COPY nodefiles/server.js ./
+
+USER node
+
+EXPOSE 22 3000
+
+CMD ["node", "server.js"]
+~~~
+
+
+__Create the dependencies (package.json)__
+~~~
+!@NetOps
+mkdir -p nodefiles
+nano nodefiles/package.json
+~~~
+
+
+__package.json__
+~~~
+{
+  "name": "registration-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Registration API",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1"
+  }
+}
+~~~
+
+
+__Create the dependencies (server.js)__
+~~~
+!@NetOps
+mkdir -p nodefiles
+nano nodefiles/server.js
+~~~
+
+
+__server.js__
+~~~
+// IMPORT PACKAGES
+const express = require("express");
+const { Pool } = require("pg");
+
+// INITIALIZE Express
+const app = express(); 
+
+// Middleware
+app.use(express.json());
+
+// SETUP PostgreSQL Connection POOL
+const DB_HOST = "192.168.102.100"
+const DB_PORT = "5432"
+const DB_NAME = "celtrixit_db"
+const DB_USER = "celtrixit_app"
+const DB_PASS = "C1sc0123"
+
+const pool = new Pool({
+    host:     DB_HOST,
+    port:     DB_PORT,
+    database: DB_NAME,
+    user:     DB_USER,
+    password: DB_PASSWORD
+});
+
+// REGISTRATION API Endpoint
+app.post("/register", async (req, res) => {
+    try {
+        // RECIEVE Frontend Data
+        const { username, email, password } = req.body;
+
+        // Insert into PostgreSQL Database
+        const result = await pool.query(
+            `INSERT INTO users
+              (username, email, password_hash)
+              VALUES ($1, $2, $3)
+              RETURNING id, username, email, created_at`,
+              [username, email, passwordHash]
+        );
+
+        // Return Response
+        res.status(201).json({
+            message: "Account created successfully",
+            user: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error("Registration Error:", error);
+
+        res.status(500).json({
+            error: "Could not create account"
+        });
+    }
+
+});
+
+// STARTING THE SERVER
+const PORT = DB_PORT || 5555;
+
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`API Server listening on port ${PORT}`)
+});
+~~~
+
+
+
+__Build the image__
+~~~
+!@NetOps
+sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
+~~~
+
+
+__Deploy the Container__
+~~~
+!@NetOps
+sudo docker run -dit \
+  --name DNS \
+  --hostname DNS \
+  --network host \
+  alpine-dns:v3-iter1
+~~~

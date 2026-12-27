@@ -28,10 +28,11 @@
                 <li><a href="#managed-services">Managed Services</a></li>
                 <li><a href="#approach">Our Approach</a></li>
                 <li><a href="#contact">Contact</a></li>
+                <li><a href="#register">Register</a></li>
             </ul>
 
             <div class="nav-actions">
-                <a href="#contact" class="btn btn-primary">Talk to an Expert ↗</a>
+                <a href="#register" class="btn btn-primary">Create Account ↗</a>
             </div>
 
             <button class="menu-toggle" id="menuToggle"
@@ -481,6 +482,115 @@
     </section>
 
 
+
+    <!-- User Registration -->
+    <section class="section registration" id="register">
+        <div class="container registration-grid">
+
+            <div class="registration-copy">
+                <div class="eyebrow">Create an Account</div>
+
+                <h2>
+                    Get started with
+                    <span class="highlight">CeltrixIT.</span>
+                </h2>
+
+                <p>
+                    Register an account to get started. Complete the form
+                    with your account details below.
+                </p>
+
+                <div class="registration-benefit">
+                    <span class="registration-benefit-icon">✓</span>
+                    <span>Use a unique username and email address.</span>
+                </div>
+
+                <div class="registration-benefit">
+                    <span class="registration-benefit-icon">✓</span>
+                    <span>Choose a strong password for your account.</span>
+                </div>
+            </div>
+
+            <form class="registration-form" id="registrationForm" onsubmit="event.preventDefault()">
+                <div class="registration-form-heading">
+                    <h3>Register your account</h3>
+                    <p>All fields are required.</p>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="regUsername">Username *</label>
+                        <input
+                            type="text"
+                            id="regUsername"
+                            name="username"
+                            placeholder="Choose a username"
+                            minlength="1"
+                            maxlength="32"
+                            autocomplete="username"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regEmail">Email Address *</label>
+                        <input
+                            type="email"
+                            id="regEmail"
+                            name="email"
+                            placeholder="you@example.com"
+                            maxlength="255"
+                            autocomplete="email"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regFirstName">First Name *</label>
+                        <input
+                            type="text"
+                            id="regFirstName"
+                            name="first_name"
+                            placeholder="Your first name"
+                            maxlength="32"
+                            autocomplete="given-name"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regLastName">Last Name *</label>
+                        <input
+                            type="text"
+                            id="regLastName"
+                            name="last_name"
+                            placeholder="Your last name"
+                            maxlength="32"
+                            autocomplete="family-name"
+                            required>
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="regPassword">Password *</label>
+                        <input
+                            type="password"
+                            id="regPassword"
+                            name="password"
+                            placeholder="Create a password"
+                            autocomplete="new-password"
+                            required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary registration-submit">
+                    Create Account →
+                </button>
+
+                <p class="registration-note">
+                    Frontend form only: account creation is not connected to a server yet.
+                </p>
+            </form>
+
+        </div>
+    </section>
+
     <!-- Contact -->
     <section class="section contact" id="contact">
         <div class="container contact-grid">
@@ -624,6 +734,7 @@
                     <h4>Company</h4>
                     <a href="#approach">Our Approach</a>
                     <a href="#contact">Contact Us</a>
+                    <a href="#register">Create Account</a>
                     <a href="mailto:info@celtrixit.com">Email Us</a>
                 </div>
 

@@ -1196,16 +1196,6 @@ ALTER TABLE users_register OWNER TO celtrixit_app;
 
 
 
-
-
-
-
-
-
-
-
-
-
 ### API: Deployment
 __Create a Docker File for custom image deployment__
 ~~~
@@ -1241,7 +1231,7 @@ COPY nodefiles/server.js ./
 
 USER node
 
-EXPOSE 22 3000
+EXPOSE 22 5431
 
 CMD ["node", "server.js"]
 ~~~
@@ -1289,15 +1279,25 @@ __server.js__
 // IMPORT PACKAGES
 const express = require("express");
 const { Pool } = require("pg");
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
 
 // INITIALIZE Express
 const app = express(); 
 
 // Middleware
 app.use(express.json());
+app.use(cors({
+    origin: [
+      "http://celtrixit.com",
+      "https://celtrixit.com",
+      "http://www.celtrixit.com",
+      "https://www.celtrixit.com"
+    ]
+}));
 
 // SETUP PostgreSQL Connection POOL
-const DB_HOST = "192.168.102.100"
+const DB_HOST = "192.168.30.101"
 const DB_PORT = "5432"
 const DB_NAME = "celtrixit_db"
 const DB_USER = "celtrixit_app"
@@ -1308,22 +1308,25 @@ const pool = new Pool({
     port:     DB_PORT,
     database: DB_NAME,
     user:     DB_USER,
-    password: DB_PASSWORD
+    password: DB_PASS
 });
 
 // REGISTRATION API Endpoint
 app.post("/register", async (req, res) => {
     try {
         // RECIEVE Frontend Data
-        const { username, email, password } = req.body;
+        const { username, first_name, last_name, password, email } = req.body;
+
+        const password_hash = await bcrypt.hash(password, 12);
+
 
         // Insert into PostgreSQL Database
         const result = await pool.query(
-            `INSERT INTO users
-              (username, email, password_hash)
-              VALUES ($1, $2, $3)
-              RETURNING id, username, email, created_at`,
-              [username, email, passwordHash]
+            `INSERT INTO users_register
+              (username, password_hash, first_name, last_name, email)
+              VALUES ($1, $2, $3, $4, $5)
+              RETURNING id, username, first_name, last_name, email, created_at`,
+              [username, password_hash, first_name, last_name, email]
         );
 
         // Return Response
@@ -1343,7 +1346,7 @@ app.post("/register", async (req, res) => {
 });
 
 // STARTING THE SERVER
-const PORT = DB_PORT || 5555;
+const PORT = 5431;
 
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`API Server listening on port ${PORT}`)
@@ -1355,16 +1358,233 @@ app.listen(PORT, "0.0.0.0", () => {
 __Build the image__
 ~~~
 !@NetOps
-sudo docker build -t alpine-dns:v3-iter1 -f DNSServices-Alpine .
+sudo docker build -t node-api:1.0 -f NodeJS-Alpine .
 ~~~
 
 
 __Deploy the Container__
 ~~~
 !@NetOps
-sudo docker run -dit \
-  --name DNS \
-  --hostname DNS \
-  --network host \
-  alpine-dns:v3-iter1
+sudo docker run -d \
+  --name API \
+  --hostname API \
+  --network BACKEND_NET \
+  --ip 192.168.30.102 \
+  --dns 192.168.102.100 \
+  -p 192.168.102.100:5431:5431 \
+  -e DB_HOST=192.168.30.101 \
+  -e DB_PORT=5432 \
+  -e DB_NAME=celtrixit_db \
+  -e DB_USER=celtrixit_app \
+  -e DB_PASSWORD='C1sc0123' \
+  -e DB_SSL=false \
+  node-api:1.0
+~~~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+__FRONTEND script.js__
+~~~
+const API_BASE_URL = "http://192.168.102.100:5431";
+
+
+const menuToggle = document.getElementById("menuToggle");
+const navLinks = document.getElementById("navLinks");
+
+if (menuToggle && navLinks) {
+    menuToggle.addEventListener("click", () => {
+        const isOpen = navLinks.classList.toggle("active");
+
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+        menuToggle.textContent = isOpen ? "✕" : "☰";
+    });
+
+    // Close mobile navigation after selecting a link
+    document.querySelectorAll("#navLinks a").forEach((link) => {
+        link.addEventListener("click", () => {
+            navLinks.classList.remove("active");
+
+            menuToggle.setAttribute("aria-expanded", "false");
+            menuToggle.textContent = "☰";
+        });
+    });
+}
+
+
+// Current year
+const yearElement = document.getElementById("year");
+
+if (yearElement) {
+    yearElement.textContent = new Date().getFullYear();
+}
+
+
+// User registration
+const registrationForm = document.getElementById("registrationForm");
+
+if (registrationForm) {
+
+    // Use the existing registration note, if present.
+    const registrationNote =
+        registrationForm.querySelector(".registration-note") ||
+        document.createElement("p");
+
+    if (!registrationNote.isConnected) {
+        registrationNote.className = "registration-note";
+        registrationNote.setAttribute("role", "status");
+
+        registrationForm.appendChild(registrationNote);
+    }
+
+    registrationNote.setAttribute("role", "status");
+    registrationNote.setAttribute("aria-live", "polite");
+
+    const submitButton = registrationForm.querySelector(
+        'button[type="submit"]'
+    );
+
+    registrationForm.addEventListener("submit", async (event) => {
+
+        // Prevent the browser from reloading the page.
+        event.preventDefault();
+
+        // Check HTML form validation.
+        if (!registrationForm.reportValidity()) {
+            return;
+        }
+
+        // Retrieve registration form values.
+        const username = document
+            .getElementById("regUsername")
+            .value.trim();
+
+        const email = document
+            .getElementById("regEmail")
+            .value.trim();
+
+        const first_name = document
+            .getElementById("regFirstName")
+            .value.trim();
+
+        const last_name = document
+            .getElementById("regLastName")
+            .value.trim();
+
+        const password = document
+            .getElementById("regPassword")
+            .value;
+
+        // Prepare data to send to the API.
+        const payload = {
+            username,
+            email,
+            first_name,
+            last_name,
+            password
+        };
+
+        // Display registration status.
+        registrationNote.textContent = "Creating your account...";
+        registrationNote.style.color = "#697586";
+
+        // Disable submit button while processing.
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "Creating account...";
+        }
+
+        try {
+
+            // Send registration data to the Node.js API.
+            const response = await fetch(`${API_BASE_URL}/register`, {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(payload)
+            });
+
+            // Safely read the API response.
+            const result = await response.json().catch(() => ({}));
+
+            // Check whether the API returned an error.
+            if (!response.ok) {
+
+                const message =
+                    result.error ||
+                    result.message ||
+                    `Registration failed (HTTP ${response.status}).`;
+
+                throw new Error(message);
+            }
+
+            // Registration successful.
+            registrationNote.textContent =
+                result.message || "Your account was created successfully.";
+
+            registrationNote.style.color = "#199b6c";
+
+            // Clear the registration form.
+            registrationForm.reset();
+
+        } catch (error) {
+
+            // Display error in browser console.
+            console.error("Registration request failed:", error);
+
+            // Display error message to the user.
+            registrationNote.textContent =
+                error.message === "Failed to fetch"
+                    ? "Could not reach the registration server. Check the API address, port, CORS configuration, and network connection."
+                    : error.message || "Could not create your account. Please try again.";
+
+            registrationNote.style.color = "#d65b35";
+
+        } finally {
+
+            // Re-enable submit button.
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = "Create Account →";
+            }
+        }
+    });
+}
+
+
+// Contact form demonstration
+
+const contactForm = document.getElementById("contactForm");
+
+if (contactForm) {
+
+    contactForm.addEventListener("submit", (event) => {
+
+        event.preventDefault();
+
+        const formNote = document.getElementById("formNote");
+
+        if (formNote) {
+            formNote.textContent =
+                "Thank you for your interest! The contact form is currently a frontend demo and is not connected to a backend.";
+
+            formNote.style.color = "#d65b35";
+        }
+    });
+}
 ~~~

@@ -1,0 +1,25 @@
+sudo modprobe 8021q
+
+
+create subint
+sudo ip link add link eth0 name eth0.10 type vlan id 10
+sudo ip link add link eth0 name eth0.20 type vlan id 20
+sudo ip link add link eth0 name eth0.30 type vlan id 30
+
+
+sudo ip addr add 10.12.10.4/24 dev eth0.10
+sudo ip addr add 10.12.20.4/24 dev eth0.20
+sudo ip addr add 10.12.30.4/24 dev eth0.30
+
+
+sudo ip link set eth0 up
+sudo ip link set eth0.10 up
+sudo ip link set eth0.20 up
+sudo ip link set eth0.30 up
+
+
+display vlan int
+ip -d link show type vlan
+
+display ip add
+ip -br addr
